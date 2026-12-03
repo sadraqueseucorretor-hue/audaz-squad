@@ -1125,3 +1125,9 @@ button.material__link { width: 100%; border: 0; font: inherit; text-align: left;
   .disp__visao button { flex: 1; justify-content: center; }
   .disp__planta { flex: 1 1 100%; }
 }
+
+/* Simulador: abre em aba própria (o site dele bloqueia a exibição dentro do Audaz) */
+.tabela-pagina__conteudo:has(.simulador__abrir) { display: grid; place-items: center; overflow-y: auto; }
+.simulador__abrir { max-width: 520px; }
+.simulador__abrir .visor__botao { min-height: 46px; padding: 0 22px; font-size: 15px; }
+.simulador__passos { margin: 8px 0 4px; padding-left: 22px; text-align: left; color: var(--texto); font-size: 14px; line-height: 1.6; }

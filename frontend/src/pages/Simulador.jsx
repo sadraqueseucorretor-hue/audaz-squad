@@ -7,15 +7,14 @@ import { useDados } from '../context/DadosContext.jsx';
 import { tituloDaAba } from '../utils/tituloAba.js';
 import { sanitizarUrl } from '../utils/urls.js';
 
-// Aba "Simulador": a ferramenta externa de propostas/disponibilidade (link definido no painel),
-// aberta em tela cheia dentro do Audaz Squad. Imprimir/gerar PDF pode exigir abrir fora do quadro.
+// Aba "Simulador": a ferramenta externa de propostas (link definido no painel). O site do simulador
+// passou a bloquear a exibição dentro de outros sites (X-Frame-Options: SAMEORIGIN), então ele abre
+// numa aba própria; aqui fica o passo a passo e o "Gerar plano" (a partir do "Código" da simulação).
 export default function Simulador() {
   const navigate = useNavigate();
   const { site } = useDados();
   const link = site.simuladorUrl ? sanitizarUrl(site.simuladorUrl) : null;
   const url = link?.valida ? link.url : null;
-  // Trocar a chave recarrega o quadro: volta ao início do simulador se o corretor navegar lá dentro.
-  const [versao, setVersao] = useState(0);
   const [planoAberto, setPlanoAberto] = useState(false);
 
   useEffect(() => {
@@ -36,13 +35,8 @@ export default function Simulador() {
           <span>Propostas e unidades disponíveis</span>
         </div>
         {url && (
-          <button type="button" className="visor__botao visor__botao--claro" onClick={() => setVersao((v) => v + 1)} title="Voltar ao início do simulador">
-            <Icon name="refresh" size={17} /> <span className="tabela-pagina__rotulo">Recomeçar</span>
-          </button>
-        )}
-        {url && (
-          <a className="visor__botao visor__botao--claro" href={url} target="_blank" rel="noopener noreferrer" title="Abrir em nova aba">
-            <Icon name="external" size={17} />
+          <a className="visor__botao visor__botao--claro" href={url} target="_blank" rel="noopener noreferrer" title="Abrir o simulador em nova aba">
+            <Icon name="external" size={17} /> <span className="tabela-pagina__rotulo">Abrir simulador</span>
           </a>
         )}
         {/* Gera o plano de pagamento resumido a partir do código do simulador (botão "Código"). */}
@@ -53,22 +47,22 @@ export default function Simulador() {
 
       <div className="tabela-pagina__conteudo">
         {url ? (
-          <>
-            {/* Fica POR TRÁS do quadro: o simulador leva alguns segundos para se desenhar e, até lá, o
-                quadro é transparente — o corretor vê o aviso de carregamento, não uma tela branca. */}
-            <div className="tabelas-split__carregando"><span className="visor__spinner" /> Carregando simulador…</div>
-            {/* A barra de navegação do site do simulador (fixa no topo dele, 65 px) fica fora da área
-                visível: o corretor fica só no simulador, sem sair para as outras páginas daquele site. */}
-            <div className="simulador__folha">
-            <iframe
-              key={versao}
-              className="visor__frame simulador__frame"
-              src={url}
-              title="Simulador de propostas"
-              allow="clipboard-write"
-            />
-            </div>
-          </>
+          <div className="visor__aviso simulador__abrir">
+            <span className="visor__aviso-icone"><Icon name="calc" size={26} /></span>
+            <strong>O simulador abre numa aba própria</strong>
+            <p>O site do simulador não permite mais ser exibido dentro de outros sites. Ele abre numa aba nova, com tudo funcionando.</p>
+            <a className="visor__botao visor__botao--claro" href={url} target="_blank" rel="noopener noreferrer">
+              <Icon name="external" size={17} /> Abrir simulador
+            </a>
+            <ol className="simulador__passos">
+              <li>Faça a simulação na aba do simulador.</li>
+              <li>Clique em <b>“Código”</b> e copie o código da simulação.</li>
+              <li>Volte aqui e clique em <b>“Gerar plano”</b> para baixar o resumo em PDF.</li>
+            </ol>
+            <button type="button" className="btn btn--ghost" onClick={() => setPlanoAberto(true)}>
+              <Icon name="download" size={17} /> Gerar plano
+            </button>
+          </div>
         ) : (
           <p className="vazio">O simulador ainda não foi configurado no painel.</p>
         )}
