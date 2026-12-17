@@ -111,7 +111,7 @@ export default function TabelaValores() {
         )}
         {analise?.valido && !pasta && (
           <a className="visor__botao" href={analise.urlOriginal} target="_blank" rel="noopener noreferrer">
-            <Icon name="external" size={17} /> <span className="tabela-pagina__rotulo">Abrir planilha original</span>
+            <Icon name="external" size={17} /> <span className="tabela-pagina__rotulo">{planilha ? 'Abrir planilha original' : 'Abrir em nova aba'}</span>
           </a>
         )}
       </header>
@@ -150,7 +150,7 @@ export default function TabelaValores() {
               className="visor__frame"
               src={src}
               title="Tabela de valores"
-              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads"
               onLoad={() => setCarregou(true)}
             />
           </>

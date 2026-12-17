@@ -21,6 +21,7 @@ const IFRAME_PERMITIDO = [
   'www.google.com', // Google Maps (output=embed)
   'view.officeapps.live.com',
   'firebasestorage.googleapis.com', // arquivos enviados na versão anterior do painel
+  'tabelaunificadariva.netlify.app', // tabela de valores da Riva (cadastrada no painel)
 ];
 
 function idYoutube(url) {
