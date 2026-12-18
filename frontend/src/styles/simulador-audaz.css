@@ -374,3 +374,50 @@
 .sim__mostrar-esc:hover { border-color: var(--azul); }
 .sim__esc-titulo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .sim__esc-titulo .sim__link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
+
+/* ---------- políticas dos rankings (seletor do ranking do cliente) ---------- */
+.pol { margin: 4px 0 14px; }
+.pol__topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+.pol__rotulo { font-size: 13px; font-weight: 700; color: var(--texto); }
+.pol__topo small { font-size: 12px; color: var(--texto-suave); }
+.pol__grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pol__card {
+  --metal: linear-gradient(135deg, #9aa3b2, #e3e7ee 55%, #7d8796);
+  position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 12px 11px;
+  border: 1px solid var(--borda); border-radius: var(--raio-sm); background: var(--superficie);
+  font: inherit; color: var(--texto); text-align: left; cursor: pointer; overflow: hidden;
+  transition: border-color var(--transicao), box-shadow var(--transicao), transform var(--transicao);
+}
+.pol__card::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--metal); }
+.pol__card:hover:not(:disabled) { border-color: var(--azul); box-shadow: var(--sombra); transform: translateY(-1px); }
+.pol__card:focus-visible { outline: 2px solid var(--vermelho); outline-offset: 2px; }
+.pol__card:disabled { cursor: default; }
+.pol__card--diamante { --metal: linear-gradient(135deg, #1e5bd8, #9fd3ff 55%, #2a3f9e); }
+.pol__card--ouro { --metal: linear-gradient(135deg, #a8761c, #f4d27a 55%, #8f6312); }
+.pol__card--prata { --metal: linear-gradient(135deg, #8b94a3, #eef1f5 55%, #6f7887); }
+.pol__card--bronze { --metal: linear-gradient(135deg, #8a4b22, #e7a877 55%, #74391a); }
+.pol__card--aco { --metal: linear-gradient(135deg, #3d4757, #a9b3c2 55%, #2b3340); }
+.pol__card--nao_elegivel { --metal: linear-gradient(135deg, var(--vinho), var(--vermelho)); border-style: dashed; }
+.pol__cab { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pol__cab b { font-family: var(--fonte-titulo); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pol__cab em { margin-left: auto; padding: 2px 7px; border-radius: 999px; background: var(--vermelho); color: #fff; font-size: 10px; font-style: normal; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.pol__medalha { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--metal); color: #fff; font-family: var(--fonte-titulo); font-size: 12px; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45); }
+.pol__ps { font-size: 12px; color: var(--texto-suave); }
+.pol__ps strong { margin-right: 2px; font-family: var(--fonte-titulo); font-size: 22px; line-height: 1; color: var(--azul); }
+.pol__linha { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding-top: 6px; border-top: 1px dashed var(--borda); font-size: 12px; color: var(--texto-suave); }
+.pol__linha span:first-child { font-weight: 700; color: var(--texto); }
+.pol__nao { display: flex; flex-direction: column; gap: 2px; font-size: 13px; font-weight: 700; color: var(--vinho); }
+.pol__nao small { font-size: 12px; font-weight: 500; color: var(--texto-suave); }
+/* ranking do cliente: cartão escuro, com o metal do ranking na faixa de cima */
+.pol__card--ativo { background: var(--azul); border-color: var(--azul); color: #fff; box-shadow: var(--sombra-hover); }
+.pol__card--ativo::before { height: 4px; }
+.pol__card--ativo .pol__ps, .pol__card--ativo .pol__linha, .pol__card--ativo .pol__nao small { color: rgba(255, 255, 255, 0.75); }
+.pol__card--ativo .pol__ps strong, .pol__card--ativo .pol__linha span:first-child { color: #fff; }
+.pol__card--ativo .pol__linha { border-top-color: rgba(255, 255, 255, 0.2); }
+.pol__card--ativo .pol__nao { color: #ff8a9c; }
+@media (max-width: 640px) {
+  .pol__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pol__ps strong { font-size: 20px; }
+  .pol__cab em { display: grid; place-items: center; flex-shrink: 0; width: 18px; height: 18px; padding: 0; font-size: 0; }
+  .pol__cab em::after { content: '✓'; font-size: 11px; }
+}

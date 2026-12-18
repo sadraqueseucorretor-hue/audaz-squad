@@ -5,6 +5,7 @@ import Logo from '../components/Logo.jsx';
 import BuscaEmpreendimento from '../components/BuscaEmpreendimento.jsx';
 import EscolherUnidade from '../components/EscolherUnidade.jsx';
 import AnaliseRisco from '../components/AnaliseRisco.jsx';
+import PoliticasRanking from '../components/PoliticasRanking.jsx';
 import CompartilharPlano from '../components/CompartilharPlano.jsx';
 import { abrirPlano, compartilharPlano, listarEmpreendimentosBV } from '../services/api.js';
 import { linkDoPlano, resumoDoPlano } from '../utils/compartilhar.js';
@@ -14,7 +15,7 @@ import {
 import { useDados } from '../context/DadosContext.jsx';
 import { tituloDaAba } from '../utils/tituloAba.js';
 import { simular, somarMeses } from '../utils/motorFinanceiro.js';
-import { RANKINGS, analisarRisco, focoNoLinear, politicasDoSite } from '../utils/analiseRisco.js';
+import { analisarRisco, focoNoLinear, politicasDoSite } from '../utils/analiseRisco.js';
 import {
   SECOES, abatimentosDoMotor, comporDescontos, comporRecursos, configDoSimulador, dezembrosDisponiveis,
   migrarSimulacao, pendencias, podeAdicionarSinal, primeiraMensalAposSinais, rotuloSinal, sinaisDoMotor, validarAnuais,
@@ -339,12 +340,6 @@ export default function SimuladorAudaz() {
         <div className="sim__campos sim__campos--2">
           <Campo rotulo={obrig(config, 'cliente', 'Nome do cliente')}><input value={s.cliente} onChange={muda('cliente')} /></Campo>
           <Dinheiro rotulo={obrig(config, 'renda', 'Renda bruta mensal')} valor={s.renda} onChange={muda('renda')} />
-          <Campo rotulo={obrig(config, 'ranking', 'Ranking do cliente')}>
-            <select value={s.ranking} onChange={muda('ranking')}>
-              <option value="">Escolha…</option>
-              {RANKINGS.map((k) => <option key={k} value={k}>{configRisco.politicas[k].rotulo}</option>)}
-            </select>
-          </Campo>
           <Campo rotulo="Data da simulação"><input type="date" value={s.dataSimulacao} onChange={muda('dataSimulacao')} /></Campo>
           <Dinheiro rotulo={obrig(config, 'parcelaFinanciamento', 'Parcela do financiamento')} valor={s.parcelaFinanciamento} onChange={muda('parcelaFinanciamento')} />
           {config.camposAdicionais.map((c) => (
@@ -353,6 +348,12 @@ export default function SimuladorAudaz() {
             </Campo>
           ))}
         </div>
+        <PoliticasRanking
+          politicas={configRisco.politicas}
+          valor={s.ranking}
+          onEscolher={(ranking) => setS((x) => ({ ...x, ranking }))}
+          rotulo={obrig(config, 'ranking', 'Ranking do cliente')}
+        />
         <Campo rotulo={obrig(config, 'observacoes', 'Observações')}><textarea rows={2} value={s.observacoes} onChange={muda('observacoes')} /></Campo>
       </Bloco>
     ),
