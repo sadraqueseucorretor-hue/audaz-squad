@@ -1179,3 +1179,5 @@ button.material__link { width: 100%; border: 0; font: inherit; text-align: left;
 .arisco__campo { display: inline-flex; align-items: center; gap: 6px; }
 .arisco__campo input { width: 76px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--borda); border-radius: var(--raio-sm); font: inherit; font-size: 14px; background: var(--superficie); text-align: right; }
 .arisco__campo span { color: var(--texto-suave); font-size: 13px; }
+.arisco__opcao { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
+.arisco__opcao small { color: var(--texto-suave); }

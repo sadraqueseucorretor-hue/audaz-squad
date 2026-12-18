@@ -1,11 +1,15 @@
 // Módulo de ANÁLISE DE RISCO do Simulador Audaz — separado do motor financeiro (motorFinanceiro.js).
 // Recebe o resultado já calculado pelo motor e os dados do cliente, e só AVALIA: nunca altera valores
 // da proposta. Não declara aprovação: é uma leitura indicativa das políticas do ranking.
+// Nenhum valor intermediário é arredondado: o arredondamento é só na apresentação (2 casas).
 //
-// Indicadores:
-//   • Pró-soluto = saldo parcelado com a construtora ÷ (valor final − descontos). Subsídio e FGTS não entram na base.
+// Indicadores (fluxo linear):
+//   • Pró-soluto = saldo parcelado com a construtora ÷ base. A base padrão é
+//     valor final − descontos − sinais, que reproduz o simulador de referência
+//     (20.809,84 ÷ (237.600 − 27.000 − 1.000) = 9,928…% → 9,93%). Configurável no admin.
 //   • Comprometimento com a construtora = parcela mensal da construtora ÷ renda.
 //   • Comprometimento total = (parcela da construtora + parcela do financiamento + outras parcelas) ÷ renda.
+// Fluxo escalonado: os dois comprometimentos são calculados para cada faixa, separadamente.
 
 export const RANKINGS = ['diamante', 'ouro', 'prata', 'bronze', 'aco', 'nao_elegivel'];
 
@@ -23,15 +27,24 @@ export const POLITICAS_PADRAO = {
 /** "Atenção" a partir de 90% do limite oficial (configurável; não muda o limite). */
 export const ATENCAO_PADRAO = 0.9;
 
+/** Base (denominador) do pró-soluto. */
+export const BASES_PRO_SOLUTO = {
+  menos_sinais: 'valor final − descontos − sinais',
+  menos_ato: 'valor final − descontos − sinal no ato',
+  valor_descontos: 'valor final − descontos',
+};
+export const BASE_PADRAO = 'menos_sinais';
+
 export const SITUACAO = {
   dentro: 'DENTRO DO LIMITE',
   atencao: 'ATENÇÃO — PRÓXIMO DO LIMITE',
   fora: 'FORA DO LIMITE',
   sem_dados: 'DADOS INSUFICIENTES',
 };
+const GRAVIDADE = { sem_dados: -1, dentro: 0, atencao: 1, fora: 2 };
+const pior = (lista) => lista.reduce((a, b) => (GRAVIDADE[b] > GRAVIDADE[a] ? b : a), 'dentro');
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const centavos = (v) => Math.round(v * 100) / 100;
 const EPS = 1e-9;
 
 /** Políticas efetivas: as padrão com o que o admin salvou por cima (config do site `analiseRisco`). */
@@ -41,7 +54,12 @@ export function politicasDoSite(site) {
     RANKINGS.map((k) => [k, { ...POLITICAS_PADRAO[k], ...(salvas[k] || {}), rotulo: POLITICAS_PADRAO[k].rotulo }]),
   );
   const a = Number(site?.analiseRisco?.atencao);
-  return { politicas, atencao: a > 0 && a < 1 ? a : ATENCAO_PADRAO };
+  const base = site?.analiseRisco?.baseProSoluto;
+  return {
+    politicas,
+    atencao: a > 0 && a < 1 ? a : ATENCAO_PADRAO,
+    baseProSoluto: BASES_PRO_SOLUTO[base] ? base : BASE_PADRAO,
+  };
 }
 
 /** Situação de um indicador frente ao limite oficial e à faixa de atenção. */
@@ -52,137 +70,215 @@ export function situacao(valor, limite, atencao = ATENCAO_PADRAO) {
   return 'dentro';
 }
 
-function indicador({ chave, rotulo, valor, limite, base, usado, atencao, formula }) {
-  const sit = situacao(valor, limite, atencao);
+/** Indicador com a memória de cálculo completa (entradas, numerador, denominador, resultado sem arredondar). */
+function indicador({ chave, rotulo, formula, entradas, numerador, denominador, limite, atencao, margemRotulo }) {
+  const valor = numerador != null && denominador > 0 ? numerador / denominador : null;
   return {
     chave,
     rotulo,
     formula,
-    valor, // fração
+    entradas, // [[rótulo, valor em R$]]
+    numerador,
+    denominador,
+    valor, // fração, sem arredondar
     limite, // fração
-    situacao: sit,
+    situacao: situacao(valor, limite, atencao),
     margemPP: valor != null && limite != null ? (limite - valor) * 100 : null, // pontos percentuais
-    // Margem em reais: quanto ainda cabe (negativo = quanto passou), quando há base para a conta.
-    margemValor: valor != null && limite != null && base != null && usado != null ? centavos(limite * base - usado) : null,
+    // Margem em reais: quanto ainda cabe no numerador (negativo = quanto passou).
+    margemValor: valor != null && limite != null ? limite * denominador - numerador : null,
+    margemRotulo,
   };
 }
+
+const mesAno = (iso) => {
+  if (!iso) return '';
+  const m = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  return `${m[Number(iso.slice(5, 7)) - 1]}/${iso.slice(0, 4)}`;
+};
 
 /**
  * Avalia a proposta.
  * @param financeiro  resultado de simular() (motor financeiro) — só leitura.
  * @param cliente     { ranking, renda, parcelaFinanciamento, outrasParcelas } (números; vazio = null)
- * @param config      { politicas, atencao } — de politicasDoSite()
+ * @param config      { politicas, atencao, baseProSoluto } — de politicasDoSite()
  */
 export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
   const { politicas, atencao } = config;
+  const baseProSoluto = config.baseProSoluto || BASE_PADRAO;
   const alertas = [];
   const politica = politicas[cliente?.ranking] || null;
+  const naoElegivel = cliente?.ranking === 'nao_elegivel';
   const renda = num(cliente?.renda) > 0 ? cliente.renda : null;
   const parcelaBanco = num(cliente?.parcelaFinanciamento);
   const outras = num(cliente?.outrasParcelas) ?? 0;
 
   const temProposta = Boolean(financeiro?.ok);
+  const itens = financeiro?.composicao?.itens || [];
   const valorImovel = financeiro?.composicao?.valorImovel || null;
-  const descontos = (financeiro?.composicao?.itens || []).filter((x) => x.desconto).reduce((s, x) => s + x.valor, 0);
-  const baseProSoluto = valorImovel ? valorImovel - descontos : null;
+  const descontos = itens.filter((x) => x.desconto).reduce((s, x) => s + x.valor, 0);
+  const sinalAto = financeiro?.sinais?.[0]?.valor || 0;
+  const totalSinais = financeiro?.totalSinais || 0;
+  const abateSinais = baseProSoluto === 'menos_sinais' ? totalSinais : baseProSoluto === 'menos_ato' ? sinalAto : 0;
   const proSoluto = temProposta ? financeiro.saldo : null;
   const parcelaConstrutora = temProposta ? financeiro.linear.parcela : null;
-  const maiorEscalonada = temProposta ? Math.max(...financeiro.escalonado.grupos.map((g) => g.valor)) : null;
   const prazo = temProposta ? financeiro.quantidadeParcelas : null;
-  const financiamento = (financeiro?.composicao?.itens || []).find((x) => /financiamento/i.test(x.rotulo))?.valor || 0;
+  const temFinanciamento = itens.some((x) => /financiamento/i.test(x.rotulo) && x.valor > 0);
 
   // ---- dados insuficientes ----
   if (!temProposta) alertas.push({ nivel: 'info', tipo: 'dados', texto: 'Complete a simulação financeira para analisar a proposta.' });
   if (!politica) alertas.push({ nivel: 'info', tipo: 'dados', texto: 'Escolha o ranking do cliente.' });
   if (!renda) alertas.push({ nivel: 'info', tipo: 'dados', texto: 'Informe a renda do cliente para calcular os comprometimentos.' });
-  const faltaParcelaBanco = financiamento > 0 && parcelaBanco == null;
+  const faltaParcelaBanco = temFinanciamento && parcelaBanco == null;
   if (faltaParcelaBanco) {
     alertas.push({ nivel: 'info', tipo: 'dados', texto: 'Informe a parcela do financiamento bancário para calcular o comprometimento total.' });
   }
 
   const pct = politica || {};
-  const indicadores = [
-    indicador({
+  const banco = parcelaBanco ?? 0;
+  const entradasRenda = [['Renda bruta mensal', renda]];
+  const entradasTotal = (parcela, rotuloParcela) => [
+    [rotuloParcela, parcela], ['Parcela do financiamento bancário', parcelaBanco], ['Outras parcelas mensais', outras], ...entradasRenda,
+  ];
+  const ind = {
+    proSoluto: indicador({
       chave: 'proSoluto',
       rotulo: 'Pró-soluto',
-      formula: 'saldo parcelado com a construtora ÷ (valor final − descontos)',
-      valor: proSoluto != null && baseProSoluto > 0 ? proSoluto / baseProSoluto : null,
+      formula: `saldo parcelado com a construtora ÷ (${BASES_PRO_SOLUTO[baseProSoluto]})`,
+      entradas: [
+        ['Saldo parcelado com a construtora', proSoluto],
+        ['Valor final do imóvel', valorImovel],
+        ['Descontos', descontos],
+        ...(baseProSoluto === 'menos_sinais' ? [['Sinais', totalSinais]] : baseProSoluto === 'menos_ato' ? [['Sinal no ato', sinalAto]] : []),
+      ],
+      numerador: proSoluto,
+      denominador: valorImovel ? valorImovel - descontos - abateSinais : null,
       limite: politica ? pct.proSoluto : null,
-      base: baseProSoluto > 0 ? baseProSoluto : null,
-      usado: proSoluto,
       atencao,
+      margemRotulo: 'pró-soluto',
     }),
-    indicador({
+    total: indicador({
       chave: 'total',
       rotulo: 'Comprometimento total',
-      formula: '(parcela construtora + financiamento + outras parcelas) ÷ renda',
-      valor: renda && parcelaConstrutora != null && !faltaParcelaBanco ? (parcelaConstrutora + (parcelaBanco ?? 0) + outras) / renda : null,
+      formula: '(parcela da construtora + financiamento + outras parcelas) ÷ renda',
+      entradas: entradasTotal(parcelaConstrutora, 'Parcela linear da construtora'),
+      numerador: parcelaConstrutora != null && !faltaParcelaBanco ? parcelaConstrutora + banco + outras : null,
+      denominador: renda,
       limite: politica ? pct.comprometimentoTotal : null,
-      base: renda,
-      usado: parcelaConstrutora != null ? parcelaConstrutora + (parcelaBanco ?? 0) + outras : null,
       atencao,
+      margemRotulo: 'por mês',
     }),
-    indicador({
+    construtora: indicador({
       chave: 'construtora',
       rotulo: 'Comprometimento com a construtora',
       formula: 'parcela mensal da construtora ÷ renda',
-      valor: renda && parcelaConstrutora != null ? parcelaConstrutora / renda : null,
+      entradas: [['Parcela linear da construtora', parcelaConstrutora], ...entradasRenda],
+      numerador: parcelaConstrutora,
+      denominador: renda,
       limite: politica ? pct.comprometimentoConstrutora : null,
-      base: renda,
-      usado: parcelaConstrutora,
       atencao,
+      margemRotulo: 'por mês',
     }),
-  ];
+  };
+  const indicadores = [ind.proSoluto, ind.total, ind.construtora];
+
+  // ---- fluxo escalonado: cada faixa avaliada separadamente ----
+  const cronograma = financeiro?.cronograma || [];
+  const faixas = temProposta ? financeiro.escalonado.grupos.map((g) => {
+    const periodo = `parcelas ${g.de}–${g.ate}`;
+    const datas = [cronograma[g.de - 1]?.data, cronograma[g.ate - 1]?.data];
+    const construtora = indicador({
+      chave: 'construtora', rotulo: 'Construtora', formula: 'parcela da faixa ÷ renda',
+      entradas: [['Parcela da faixa', g.valor], ...entradasRenda],
+      numerador: g.valor, denominador: renda, limite: politica ? pct.comprometimentoConstrutora : null, atencao, margemRotulo: 'por mês',
+    });
+    const total = indicador({
+      chave: 'total', rotulo: 'Total', formula: '(parcela da faixa + financiamento + outras parcelas) ÷ renda',
+      entradas: entradasTotal(g.valor, 'Parcela da faixa'),
+      numerador: faltaParcelaBanco ? null : g.valor + banco + outras, denominador: renda,
+      limite: politica ? pct.comprometimentoTotal : null, atencao, margemRotulo: 'por mês',
+    });
+    return {
+      de: g.de, ate: g.ate, periodo, meses: datas[0] ? `${mesAno(datas[0])} a ${mesAno(datas[1])}` : '',
+      valor: g.valor, construtora, total, situacao: naoElegivel ? 'fora' : pior([construtora.situacao, total.situacao]),
+    };
+  }) : [];
+  const faixaMaior = faixas.reduce((m, f) => (!m || f.valor > m.valor ? f : m), null);
 
   // ---- alertas da política ----
+  const comuns = []; // valem para os dois fluxos
   if (politica && temProposta) {
-    if (cliente.ranking === 'nao_elegivel' && proSoluto > 0) {
-      alertas.push({ nivel: 'alto', tipo: 'ranking', texto: 'Cliente não elegível: a política não permite parcelar pró-soluto, mas o plano tem saldo parcelado.' });
+    if (naoElegivel && proSoluto > 0) {
+      comuns.push({ nivel: 'alto', tipo: 'ranking', texto: 'Cliente não elegível: a política não permite parcelar pró-soluto, mas o plano tem saldo parcelado.' });
     }
-    if (prazo > pct.prazoMax && cliente.ranking !== 'nao_elegivel') {
-      alertas.push({ nivel: 'alto', tipo: 'prazo', texto: `Prazo de ${prazo}x acima do máximo do ranking ${pct.rotulo} (${pct.prazoMax}x).` });
+    if (!naoElegivel && prazo > pct.prazoMax) {
+      comuns.push({ nivel: 'alto', tipo: 'prazo', texto: `Prazo de ${prazo}x acima do máximo do ranking ${pct.rotulo} (${pct.prazoMax}x).` });
     }
-    const [ps, total, constr] = indicadores;
-    if (ps.situacao === 'fora' && cliente.ranking !== 'nao_elegivel') {
-      alertas.push({ nivel: 'alto', tipo: 'proSoluto', texto: `Pró-soluto de ${fmtPct(ps.valor)} acima da política do ranking ${pct.rotulo} (${fmtPct(ps.limite)}).` });
+    if (!naoElegivel && ind.proSoluto.situacao === 'fora') {
+      comuns.push({ nivel: 'alto', tipo: 'proSoluto', texto: `Pró-soluto de ${fmtPct(ind.proSoluto.valor)} acima da política do ranking ${pct.rotulo} (${fmtPct(ind.proSoluto.limite)}).` });
     }
-    const incompativel = cliente.ranking === 'nao_elegivel' ? proSoluto > 0 : prazo > pct.prazoMax || ps.situacao === 'fora';
-    if (incompativel) {
-      alertas.push({ nivel: 'alto', tipo: 'ranking', texto: `Plano incompatível com o ranking ${pct.rotulo}: ajuste o prazo ou o pró-soluto.` });
+    if (!naoElegivel && (prazo > pct.prazoMax || ind.proSoluto.situacao === 'fora')) {
+      comuns.push({ nivel: 'alto', tipo: 'ranking', texto: `Plano incompatível com o ranking ${pct.rotulo}: ajuste o prazo ou o pró-soluto.` });
     }
-    for (const ind of [total, constr]) {
-      if (ind.situacao === 'fora') alertas.push({ nivel: 'alto', tipo: 'limite', texto: `${ind.rotulo} de ${fmtPct(ind.valor)} acima do limite de ${fmtPct(ind.limite)}.` });
-      if (ind.situacao === 'atencao') alertas.push({ nivel: 'medio', tipo: 'atencao', texto: `${ind.rotulo} de ${fmtPct(ind.valor)}, próximo do limite de ${fmtPct(ind.limite)} (margem de ${fmtPP(ind.margemPP)}).` });
-    }
-    if (ps.situacao === 'atencao') alertas.push({ nivel: 'medio', tipo: 'atencao', texto: `Pró-soluto de ${fmtPct(ps.valor)}, próximo do limite de ${fmtPct(ps.limite)}.` });
-    // Fluxo escalonado: a maior faixa é o mês mais pesado para o cliente.
-    if (renda && maiorEscalonada != null && cliente.ranking !== 'nao_elegivel') {
-      if (maiorEscalonada / renda > pct.comprometimentoConstrutora + EPS) {
-        alertas.push({ nivel: 'medio', tipo: 'escalonado', texto: `No fluxo escalonado, a maior faixa (${fmtBRL(maiorEscalonada)}) compromete ${fmtPct(maiorEscalonada / renda)} da renda com a construtora, acima do limite de ${fmtPct(pct.comprometimentoConstrutora)}.` });
+    if (ind.proSoluto.situacao === 'atencao') comuns.push({ nivel: 'medio', tipo: 'atencao', texto: `Pró-soluto de ${fmtPct(ind.proSoluto.valor)}, próximo do limite de ${fmtPct(ind.proSoluto.limite)}.` });
+    alertas.push(...comuns);
+
+    if (!naoElegivel) {
+      for (const i of [ind.total, ind.construtora]) {
+        if (i.situacao === 'fora') alertas.push({ nivel: 'alto', tipo: 'limite', texto: `Fluxo linear: ${i.rotulo.toLowerCase()} de ${fmtPct(i.valor)} acima do limite de ${fmtPct(i.limite)}.` });
+        if (i.situacao === 'atencao') alertas.push({ nivel: 'medio', tipo: 'atencao', texto: `Fluxo linear: ${i.rotulo.toLowerCase()} de ${fmtPct(i.valor)}, próximo do limite de ${fmtPct(i.limite)} (margem de ${fmtPP(i.margemPP)}).` });
       }
-      const totalEsc = (maiorEscalonada + (parcelaBanco ?? 0) + outras) / renda;
-      if (!faltaParcelaBanco && totalEsc > pct.comprometimentoTotal + EPS) {
-        alertas.push({ nivel: 'medio', tipo: 'escalonado', texto: `No fluxo escalonado, o comprometimento total chega a ${fmtPct(totalEsc)} da renda na maior faixa, acima do limite de ${fmtPct(pct.comprometimentoTotal)}.` });
+      for (const f of faixas) {
+        for (const [i, nome] of [[f.total, 'comprometimento total'], [f.construtora, 'comprometimento com a construtora']]) {
+          if (i.situacao === 'fora') {
+            alertas.push({ nivel: 'alto', tipo: 'escalonado', texto: `Fluxo escalonado, ${f.periodo}${f.meses ? ` (${f.meses})` : ''}, parcela de ${fmtBRL(f.valor)}: ${nome} de ${fmtPct(i.valor)}, acima do limite de ${fmtPct(i.limite)}.` });
+          }
+        }
       }
     }
   }
 
-  const completo = temProposta && politica && renda && !faltaParcelaBanco;
+  // ---- resultado de cada fluxo e geral ----
+  const completo = Boolean(temProposta && politica && renda && !faltaParcelaBanco);
+  const sitComuns = comuns.some((a) => a.nivel === 'alto') ? 'fora' : comuns.some((a) => a.nivel === 'medio') ? 'atencao' : 'dentro';
+  const planos = completo ? {
+    linear: naoElegivel ? 'fora' : pior([sitComuns, ind.total.situacao, ind.construtora.situacao]),
+    escalonado: naoElegivel ? 'fora' : pior([sitComuns, ...faixas.map((f) => f.situacao)]),
+  } : { linear: 'sem_dados', escalonado: 'sem_dados' };
+  // Geral: o melhor dos dois fluxos (o corretor escolhe um deles). Nunca "aprovado".
+  const resumo = !completo ? 'incompleta'
+    : GRAVIDADE[planos.linear] <= GRAVIDADE[planos.escalonado] ? planos.linear : planos.escalonado;
+
   return {
     ranking: cliente?.ranking || null,
     politica,
     atencao,
+    baseProSoluto,
     indicadores,
+    escalonado: { faixas, faixaMaior, situacao: planos.escalonado },
+    planos,
     alertas,
     completo,
-    // Nunca "aprovado": no máximo, sem pendências nas políticas — a decisão é da análise de crédito.
-    resumo: !completo ? 'incompleta'
-      : alertas.some((a) => a.nivel === 'alto') ? 'fora'
-        : alertas.some((a) => a.nivel === 'medio') ? 'atencao' : 'dentro',
+    resumo,
   };
+}
+
+/** Comparação de homologação: Audaz × sistema de referência (percentuais exibidos, 2 casas). */
+export function compararHomologacao(indicadores, referencia) {
+  return indicadores.map((i) => {
+    const ref = num(referencia?.[i.chave]);
+    const audaz = i.valor != null ? Math.round(i.valor * 10000) / 100 : null;
+    return {
+      chave: i.chave,
+      rotulo: i.rotulo,
+      audaz,
+      referencia: ref,
+      diferenca: audaz != null && ref != null ? Math.round((audaz - ref) * 100) / 100 : null,
+      confere: audaz != null && ref != null ? Math.abs(audaz - ref) < 0.005 : null,
+    };
+  });
 }
 
 const fmtPct = (f) => `${(f * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 const fmtPP = (pp) => `${pp.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} p.p.`;
 const fmtBRL = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-export { fmtPct, fmtPP };
+export { fmtPct, fmtPP, fmtBRL };

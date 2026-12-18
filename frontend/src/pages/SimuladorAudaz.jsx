@@ -52,7 +52,7 @@ function simulacaoNova() {
     dataSimulacao: hoje, primeiroVencimento: somarMeses(dia15, 1), mesesAteEntrega: '',
     taxaPre: '0,5', taxaPos: '1,5', faixas: 4,
     // Dados do cliente para a análise de risco (o motor financeiro não usa).
-    risco: { ranking: '', renda: '', parcelaFinanciamento: '', outrasParcelas: '' },
+    risco: { ranking: '', renda: '', parcelaFinanciamento: '', outrasParcelas: '', referencia: {} },
   };
 }
 

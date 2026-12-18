@@ -1,19 +1,23 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
-import { RANKINGS, SITUACAO, analisarRisco, fmtPP, fmtPct } from '../utils/analiseRisco.js';
+import { RANKINGS, SITUACAO, analisarRisco, compararHomologacao, fmtPP, fmtPct } from '../utils/analiseRisco.js';
 
-const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const brl = (v) => (v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+const bruto = (f) => (f == null ? '—' : `${(f * 100).toLocaleString('pt-BR', { maximumFractionDigits: 6 })}%`);
+const pct2 = (n) => (n == null ? '—' : `${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
 
 const RESUMO = {
   incompleta: { titulo: 'Análise incompleta', texto: 'Faltam dados para avaliar a proposta.' },
   dentro: { titulo: 'Sem pendências nas políticas do ranking', texto: 'Os indicadores estão dentro dos limites. Isso não é aprovação: a decisão é da análise de crédito.' },
   atencao: { titulo: 'Atenção', texto: 'Há indicadores próximos do limite. Não é aprovação nem reprovação: confira os riscos abaixo.' },
-  fora: { titulo: 'Fora da política', texto: 'A proposta não se enquadra nas políticas do ranking. Ajuste o plano ou revise o enquadramento.' },
+  fora: { titulo: 'Fora da política', texto: 'Nenhum dos fluxos se enquadra nas políticas do ranking. Ajuste o plano ou revise o enquadramento.' },
 };
+const PLANO = { dentro: 'Dentro do limite', atencao: 'Atenção', fora: 'Fora do limite', sem_dados: 'Dados insuficientes' };
 
 // Painel ANÁLISE DE RISCO DO CLIENTE: só lê o resultado do motor financeiro (r) e os dados do cliente.
 // Nada aqui muda os valores da proposta.
 export default function AnaliseRisco({ r, cliente, onCliente, config, lerNumero }) {
+  const [homologar, setHomologar] = useState(false);
   const dados = {
     ranking: cliente.ranking,
     renda: cliente.renda.trim() ? lerNumero(cliente.renda) : null,
@@ -25,6 +29,10 @@ export default function AnaliseRisco({ r, cliente, onCliente, config, lerNumero 
   const p = a.politica;
   const resumo = RESUMO[a.resumo];
   const temFinanciamento = r.composicao?.itens?.some((x) => /financiamento/i.test(x.rotulo));
+  const ref = cliente.referencia || {};
+  const comparacao = compararHomologacao(a.indicadores, Object.fromEntries(
+    Object.entries(ref).map(([k, v]) => [k, String(v).trim() ? lerNumero(v) : null]),
+  ));
 
   return (
     <section className="sim__card risco" aria-labelledby="risco-titulo">
@@ -62,32 +70,48 @@ export default function AnaliseRisco({ r, cliente, onCliente, config, lerNumero 
       <div className={`risco__resumo risco__resumo--${a.resumo}`}>
         <strong>{resumo.titulo}</strong>
         <span>{resumo.texto}</span>
+        {a.completo && (
+          <span className="risco__planos">
+            <span className={`risco__plano risco__plano--${a.planos.linear}`}>Fluxo linear: {PLANO[a.planos.linear]}</span>
+            <span className={`risco__plano risco__plano--${a.planos.escalonado}`}>Fluxo escalonado: {PLANO[a.planos.escalonado]}</span>
+          </span>
+        )}
       </div>
 
+      <h3 className="risco__subtitulo">Fluxo linear</h3>
       <div className="risco__indicadores">
-        {a.indicadores.map((i) => (
-          <article key={i.chave} className={`risco__ind risco__ind--${i.situacao}`}>
-            <header>
-              <h3>{i.rotulo}</h3>
-              <span className="risco__selo">{SITUACAO[i.situacao]}</span>
-            </header>
-            <p className="risco__valor">{i.valor != null ? fmtPct(i.valor) : '—'}<small>limite {i.limite != null ? fmtPct(i.limite) : '—'}</small></p>
-            {i.valor != null && i.limite != null && (
-              <div className="risco__barra" aria-hidden="true">
-                <i style={{ width: `${Math.min(100, i.limite > 0 ? (i.valor / i.limite) * 100 : 100)}%` }} />
-                <b style={{ left: `${a.atencao * 100}%` }} />
-              </div>
-            )}
-            <dl>
-              <div><dt>Margem</dt><dd>{i.margemPP != null ? fmtPP(i.margemPP) : '—'}</dd></div>
-              {i.margemValor != null && (
-                <div><dt>{i.margemValor >= 0 ? (i.chave === 'proSoluto' ? 'Ainda cabe no pró-soluto' : 'Ainda cabe por mês') : 'Passou do limite em'}</dt><dd>{brl(Math.abs(i.margemValor))}</dd></div>
-              )}
-            </dl>
-            <small className="risco__formula">{i.formula}</small>
-          </article>
-        ))}
+        {a.indicadores.map((i) => <CartaoIndicador key={i.chave} i={i} atencao={a.atencao} />)}
       </div>
+
+      {a.escalonado.faixas.length > 0 && (
+        <>
+          <h3 className="risco__subtitulo">Fluxo escalonado — cada faixa</h3>
+          <div className="risco__tabela">
+            <table>
+              <thead>
+                <tr><th>Faixa</th><th className="num">Parcela</th><th className="num">Construtora</th><th className="num">Margem</th><th className="num">Total</th><th className="num">Margem</th><th>Situação</th></tr>
+              </thead>
+              <tbody>
+                {a.escalonado.faixas.map((f) => (
+                  <tr key={f.de} className={`risco__faixa--${f.situacao}`}>
+                    <td>
+                      <b>{f.periodo}</b>{f === a.escalonado.faixaMaior && <em className="risco__maior">maior parcela</em>}
+                      {f.meses && <small>{f.meses}</small>}
+                    </td>
+                    <td className="num">{brl(f.valor)}</td>
+                    <td className="num">{f.construtora.valor != null ? fmtPct(f.construtora.valor) : '—'}<small>limite {f.construtora.limite != null ? fmtPct(f.construtora.limite) : '—'}</small></td>
+                    <td className="num">{margem(f.construtora)}</td>
+                    <td className="num">{f.total.valor != null ? fmtPct(f.total.valor) : '—'}<small>limite {f.total.limite != null ? fmtPct(f.total.limite) : '—'}</small></td>
+                    <td className="num">{margem(f.total)}</td>
+                    <td><span className="risco__selo">{SITUACAO[f.situacao]}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="sim__nota">Total da faixa = (parcela da faixa + financiamento + outras parcelas) ÷ renda. Construtora = parcela da faixa ÷ renda. Cada faixa é conferida sozinha, sem média.</p>
+        </>
+      )}
 
       <h3 className="risco__subtitulo">Riscos identificados</h3>
       {a.alertas.length === 0 ? (
@@ -97,7 +121,82 @@ export default function AnaliseRisco({ r, cliente, onCliente, config, lerNumero 
           {a.alertas.map((x) => <li key={x.texto} className={`risco__alerta--${x.nivel}`}>{x.texto}</li>)}
         </ul>
       )}
+
+      <div className="risco__homologacao">
+        <button type="button" className="sim__memoria-botao" onClick={() => setHomologar((v) => !v)} aria-expanded={homologar}>
+          <Icon name="list" size={18} /> Comparar com o sistema de referência (homologação) {homologar ? '▲' : '▼'}
+        </button>
+        {homologar && (
+          <div className="risco__tabela">
+            <table>
+              <thead><tr><th>Indicador</th><th className="num">Audaz</th><th className="num">Referência</th><th className="num">Diferença</th><th>Resultado</th></tr></thead>
+              <tbody>
+                {comparacao.map((c) => (
+                  <tr key={c.chave}>
+                    <td>{c.rotulo}</td>
+                    <td className="num">{pct2(c.audaz)}</td>
+                    <td className="num">
+                      <label className="risco__ref">
+                        <input
+                          inputMode="decimal" placeholder="0,00" value={ref[c.chave] || ''} aria-label={`${c.rotulo} no sistema de referência`}
+                          onChange={(e) => onCliente({ ...cliente, referencia: { ...ref, [c.chave]: e.target.value } })}
+                        />%
+                      </label>
+                    </td>
+                    <td className="num">{c.diferenca != null ? `${c.diferenca > 0 ? '+' : ''}${c.diferenca.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} p.p.` : '—'}</td>
+                    <td>{c.confere == null ? '—' : c.confere ? <span className="risco__ok">Confere</span> : <span className="risco__nao">Diverge</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </section>
+  );
+}
+
+const margem = (i) => (i.margemPP == null ? '—' : (
+  <>{fmtPP(i.margemPP)}<small>{i.margemValor >= 0 ? `cabe ${brl(i.margemValor)}` : `passou ${brl(-i.margemValor)}`}</small></>
+));
+
+function CartaoIndicador({ i, atencao }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <article className={`risco__ind risco__ind--${i.situacao}`}>
+      <header>
+        <h3>{i.rotulo}</h3>
+        <span className="risco__selo">{SITUACAO[i.situacao]}</span>
+      </header>
+      <p className="risco__valor">{i.valor != null ? fmtPct(i.valor) : '—'}<small>limite {i.limite != null ? fmtPct(i.limite) : '—'}</small></p>
+      {i.valor != null && i.limite != null && (
+        <div className="risco__barra" aria-hidden="true">
+          <i style={{ width: `${Math.min(100, i.limite > 0 ? (i.valor / i.limite) * 100 : 100)}%` }} />
+          <b style={{ left: `${atencao * 100}%` }} />
+        </div>
+      )}
+      <dl>
+        <div><dt>Margem</dt><dd>{i.margemPP != null ? fmtPP(i.margemPP) : '—'}</dd></div>
+        {i.margemValor != null && (
+          <div><dt>{i.margemValor >= 0 ? `Ainda cabe (${i.margemRotulo})` : 'Passou do limite em'}</dt><dd>{brl(Math.abs(i.margemValor))}</dd></div>
+        )}
+      </dl>
+      <button type="button" className="risco__memoria-botao" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}>
+        Memória de cálculo {aberto ? '▲' : '▼'}
+      </button>
+      {aberto && (
+        <dl className="risco__memoria">
+          <div className="risco__formula"><dt>Fórmula</dt><dd>{i.formula}</dd></div>
+          {i.entradas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{brl(v)}</dd></div>)}
+          <div><dt>Numerador</dt><dd>{brl(i.numerador)}</dd></div>
+          <div><dt>Denominador</dt><dd>{brl(i.denominador)}</dd></div>
+          <div><dt>Resultado sem arredondar</dt><dd>{bruto(i.valor)}</dd></div>
+          <div><dt>Resultado exibido</dt><dd>{i.valor != null ? fmtPct(i.valor) : '—'}</dd></div>
+          <div><dt>Limite</dt><dd>{i.limite != null ? fmtPct(i.limite) : '—'}</dd></div>
+          <div><dt>Margem</dt><dd>{i.margemPP != null ? `${fmtPP(i.margemPP)} · ${brl(i.margemValor)}` : '—'}</dd></div>
+        </dl>
+      )}
+    </article>
   );
 }
 

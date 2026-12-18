@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDados } from '../../context/DadosContext.jsx';
 import { mensagemErro, salvarSite } from '../../services/admin.js';
-import { POLITICAS_PADRAO, RANKINGS, politicasDoSite } from '../../utils/analiseRisco.js';
+import { BASES_PRO_SOLUTO, BASE_PADRAO, POLITICAS_PADRAO, RANKINGS, politicasDoSite } from '../../utils/analiseRisco.js';
 
 // Admin → Análise de risco: políticas de cada ranking e a faixa de "atenção" do Simulador Audaz.
 // Fica na config do site: analiseRisco = { politicas: { ouro: {...} }, atencao: 0.9 }. Percentuais em fração.
 const CAMPOS = [
-  ['proSoluto', 'Pró-soluto (% do valor com desconto)', '%'],
+  ['proSoluto', 'Pró-soluto', '%'],
   ['prazoMax', 'Prazo máximo', 'x'],
   ['comprometimentoTotal', 'Comprometimento total (% da renda)', '%'],
   ['comprometimentoConstrutora', 'Construtora (% da renda)', '%'],
@@ -21,9 +21,10 @@ const daTela = (t, un) => {
 };
 
 function formDoSite(site) {
-  const { politicas, atencao } = politicasDoSite(site);
+  const { politicas, atencao, baseProSoluto } = politicasDoSite(site);
   return {
     atencao: paraTela(atencao, '%'),
+    baseProSoluto,
     politicas: Object.fromEntries(RANKINGS.filter(editavel).map((k) => [k, Object.fromEntries(CAMPOS.map(([c, , un]) => [c, paraTela(politicas[k][c], un)]))])),
   };
 }
@@ -54,7 +55,7 @@ export default function AdminAnaliseRisco() {
     if (atencao == null || atencao <= 0 || atencao >= 1) return setAviso({ erro: true, texto: 'A faixa de atenção deve ficar entre 1% e 99% do limite.' });
     setSalvando(true);
     try {
-      await salvarSite({ analiseRisco: { politicas, atencao } });
+      await salvarSite({ analiseRisco: { politicas, atencao, baseProSoluto: form.baseProSoluto } });
       setAviso({ texto: 'Salvo! O Simulador Audaz já usa estas políticas.' });
     } catch (falha) {
       setAviso({ erro: true, texto: mensagemErro(falha) });
@@ -96,7 +97,21 @@ export default function AdminAnaliseRisco() {
             </tbody>
           </table>
         </div>
-        <button type="button" className="btn btn--ghost" onClick={() => setForm((f) => ({ ...f, ...formDoSite({}), atencao: f.atencao }))}>Voltar à tabela de referência</button>
+        <button type="button" className="btn btn--ghost" onClick={() => setForm((f) => ({ ...f, ...formDoSite({}), atencao: f.atencao, baseProSoluto: f.baseProSoluto }))}>Voltar à tabela de referência</button>
+      </fieldset>
+
+      <fieldset className="admin-bloco">
+        <legend>Base do pró-soluto</legend>
+        <p className="admin-dica admin-dica--bloco">
+          Pró-soluto = saldo parcelado com a construtora ÷ base. O padrão reproduz o simulador de referência
+          (Corretor Desenrolado): 20.809,84 ÷ (237.600 − 27.000 − 1.000) = 9,93%.
+        </p>
+        {Object.entries(BASES_PRO_SOLUTO).map(([k, rotulo]) => (
+          <label key={k} className="arisco__opcao">
+            <input type="radio" name="baseProSoluto" value={k} checked={form.baseProSoluto === k} onChange={() => setForm((f) => ({ ...f, baseProSoluto: k }))} />
+            {rotulo}{k === BASE_PADRAO && <small> (padrão)</small>}
+          </label>
+        ))}
       </fieldset>
 
       <fieldset className="admin-bloco">
