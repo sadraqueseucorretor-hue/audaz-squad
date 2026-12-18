@@ -6,6 +6,7 @@ import BuscaEmpreendimento from '../components/BuscaEmpreendimento.jsx';
 import EscolherUnidade from '../components/EscolherUnidade.jsx';
 import AnaliseRisco from '../components/AnaliseRisco.jsx';
 import PoliticasRanking from '../components/PoliticasRanking.jsx';
+import RiscoResumo from '../components/RiscoResumo.jsx';
 import CompartilharPlano from '../components/CompartilharPlano.jsx';
 import { abrirPlano, compartilharPlano, listarEmpreendimentosBV } from '../services/api.js';
 import { linkDoPlano, resumoDoPlano } from '../utils/compartilhar.js';
@@ -133,6 +134,7 @@ export default function SimuladorAudaz() {
   const [salvas, setSalvas] = useState(lerSalvas);
   const [comparar, setComparar] = useState([]);
   const [verMemoria, setVerMemoria] = useState(false);
+  const [verRisco, setVerRisco] = useState(false); // análise de risco completa (recolhida)
   const [aviso, setAviso] = useState('');
   // Plano compartilhado por link (/plano/:token): abre só para ver; EDITAR PLANO libera o formulário.
   const { token } = useParams();
@@ -342,6 +344,7 @@ export default function SimuladorAudaz() {
           <Dinheiro rotulo={obrig(config, 'renda', 'Renda bruta mensal')} valor={s.renda} onChange={muda('renda')} />
           <Campo rotulo="Data da simulação"><input type="date" value={s.dataSimulacao} onChange={muda('dataSimulacao')} /></Campo>
           <Dinheiro rotulo={obrig(config, 'parcelaFinanciamento', 'Parcela do financiamento')} valor={s.parcelaFinanciamento} onChange={muda('parcelaFinanciamento')} />
+          <Dinheiro rotulo="Outras parcelas mensais do cliente" valor={s.risco?.outrasParcelas || ''} onChange={(e) => setS((x) => ({ ...x, risco: { ...x.risco, outrasParcelas: e.target.value } }))} />
           {config.camposAdicionais.map((c) => (
             <Campo key={c.id} rotulo={`${c.rotulo}${c.obrigatorio ? ' *' : ''}`}>
               <input value={s.extras?.[c.id] || ''} onChange={(e) => setS((x) => ({ ...x, extras: { ...x.extras, [c.id]: e.target.value } }))} />
@@ -610,7 +613,7 @@ export default function SimuladorAudaz() {
           {ordem.map((k, i) => <a key={k} href={`#secao-${k}`}><b>{i + 1}</b> {SECOES[k]}</a>)}
           <a href="#sim-resultado"><b>{nFluxos}</b> Fluxos</a>
           <a href="#sim-resumo"><b>{nFluxos + 1}</b> Resumo</a>
-          <a href="#risco-titulo"><b><Icon name="alert" size={12} /></b> Risco</a>
+          <a href="#sim-risco"><b><Icon name="alert" size={12} /></b> Risco</a>
         </nav>
       </header>
 
@@ -683,6 +686,13 @@ export default function SimuladorAudaz() {
                 </div>
                 )}
 
+                <RiscoResumo
+                  a={analise}
+                  rotuloRanking={configRisco.politicas[s.ranking]?.rotulo}
+                  comEscalonado={comEscalonado}
+                  onDetalhes={() => { setVerRisco(true); setTimeout(() => document.getElementById('risco-titulo')?.scrollIntoView({ behavior: 'smooth' }), 50); }}
+                />
+
                 <Resumo n={nFluxos + 1} s={s} r={r} lido={lido} config={config} configRisco={configRisco} comEscalonado={comEscalonado} />
               </>
             )}
@@ -698,7 +708,12 @@ export default function SimuladorAudaz() {
           </aside>
         </div>
 
-        <AnaliseRisco
+        <section className="sim__card sim__memoria">
+          <button type="button" className="sim__memoria-botao" onClick={() => setVerRisco((v) => !v)} aria-expanded={verRisco}>
+            <Icon name="alert" size={18} /> Análise de risco completa {verRisco ? '▲' : '▼'}
+          </button>
+        </section>
+        {verRisco && <AnaliseRisco
           r={r}
           cliente={{ ranking: s.ranking, renda: lido.renda, parcelaFinanciamento: lido.parcelaFinanciamento }}
           risco={{ outrasParcelas: '', referencia: {}, ...s.risco }}
@@ -707,7 +722,7 @@ export default function SimuladorAudaz() {
           lerNumero={lerNumero}
           anuais={{ ...lido.anuais, limiteRenda: config.anuais.limiteRenda }}
           escalonado={comEscalonado}
-        />
+        />}
         </fieldset>
 
         {ok && (

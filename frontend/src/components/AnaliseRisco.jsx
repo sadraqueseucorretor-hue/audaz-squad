@@ -51,9 +51,9 @@ export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNu
           <div><dt>Ranking</dt><dd>{cliente.ranking ? config.politicas[cliente.ranking]?.rotulo : '—'}</dd></div>
           <div><dt>Renda bruta</dt><dd>{brl(cliente.renda)}</dd></div>
           <div><dt>Parcela do financiamento</dt><dd>{brl(cliente.parcelaFinanciamento)}</dd></div>
+          <div><dt>Outras parcelas</dt><dd>{brl(lerNumero(risco.outrasParcelas))}</dd></div>
         </dl>
         <a href="#secao-cliente" className="risco__editar">Editar em Dados do cliente</a>
-        <Valor rotulo="Outras parcelas mensais do cliente" valor={risco.outrasParcelas} onChange={(e) => onRisco({ ...risco, outrasParcelas: e.target.value })} lerNumero={lerNumero} />
       </div>
       <p className="sim__ajuda">Ranking comercial não é aprovação bancária: ele só define as políticas usadas nesta análise.</p>
 
@@ -217,24 +217,5 @@ function CartaoIndicador({ i }) {
         </dl>
       )}
     </article>
-  );
-}
-
-function Valor({ rotulo, valor, onChange, lerNumero }) {
-  return (
-    <label className="campo sim__dinheiro">
-      <span>{rotulo}</span>
-      <div>
-        <i>R$</i>
-        <input
-          inputMode="decimal" placeholder="0,00" value={valor} onChange={onChange}
-          onBlur={() => {
-            if (!String(valor).trim()) return;
-            const f = lerNumero(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            if (f !== valor) onChange({ target: { value: f } });
-          }}
-        />
-      </div>
-    </label>
   );
 }
