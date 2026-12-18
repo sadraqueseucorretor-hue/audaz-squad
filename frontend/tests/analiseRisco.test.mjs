@@ -5,9 +5,12 @@ import { simular } from '../src/utils/motorFinanceiro.js';
 import { analisarRisco, politicasDoSite, situacao } from '../src/utils/analiseRisco.js';
 
 // Proposta já calculada (forma do resultado de simular()), montada para o exemplo de referência.
-const proposta = ({ valorImovel, saldo, parcela, prazo = 84, financiamento = 0, grupos }) => ({
+const proposta = ({ valorImovel, saldo, parcela, prazo = 84, financiamento = 0, desconto = 0, grupos }) => ({
   ok: true,
-  composicao: { valorImovel, itens: financiamento ? [{ rotulo: 'Financiamento', valor: financiamento }] : [] },
+  composicao: { valorImovel, itens: [
+    ...(desconto ? [{ rotulo: 'Desconto comercial', valor: desconto, desconto: true }] : []),
+    ...(financiamento ? [{ rotulo: 'Financiamento', valor: financiamento }] : []),
+  ] },
   saldo,
   quantidadeParcelas: prazo,
   linear: { parcela },
@@ -37,6 +40,20 @@ test('exemplo de referência — cliente Ouro, renda R$ 2.100', () => {
   assert.equal(r.resumo, 'atencao');
   assert.ok(r.alertas.some((a) => a.tipo === 'atencao' && /Comprometimento total/.test(a.texto)));
   assert.ok(!JSON.stringify(r).toLowerCase().includes('aprovad'));
+});
+
+test('caso conferido no simulador de referência: valor 237.600, desconto 28.000, Ouro', () => {
+  // pró-soluto 20.809,84 ÷ (237.600 − 28.000) = 9,93%; 419,17 + 616,44 = 49,31%; 419,17 = 19,96%
+  const fin = proposta({
+    valorImovel: 237600, desconto: 28000, saldo: 20809.84, parcela: 419.17, financiamento: 150000,
+    grupos: [{ valor: 447.14 }, { valor: 456.02 }, { valor: 415.61 }, { valor: 284.08 }],
+  });
+  const r = analisarRisco(fin, { ranking: 'ouro', renda: 2100, parcelaFinanciamento: 616.44, outrasParcelas: 0 });
+  assert.equal((ind(r, 'proSoluto').valor * 100).toFixed(2), '9.93');
+  assert.equal((ind(r, 'total').valor * 100).toFixed(2), '49.31');
+  assert.equal((ind(r, 'construtora').valor * 100).toFixed(2), '19.96');
+  // escalonado: (456,02 + 616,44) ÷ 2.100 = 51,07% > 50%
+  assert.ok(r.alertas.some((a) => a.tipo === 'escalonado' && a.texto.includes('51,07%')));
 });
 
 test('situação: limites oficiais e faixa de atenção configurável', () => {

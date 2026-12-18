@@ -7,7 +7,7 @@ import { POLITICAS_PADRAO, RANKINGS, politicasDoSite } from '../../utils/analise
 // Admin → Análise de risco: políticas de cada ranking e a faixa de "atenção" do Simulador Audaz.
 // Fica na config do site: analiseRisco = { politicas: { ouro: {...} }, atencao: 0.9 }. Percentuais em fração.
 const CAMPOS = [
-  ['proSoluto', 'Pró-soluto (% do imóvel)', '%'],
+  ['proSoluto', 'Pró-soluto (% do valor com desconto)', '%'],
   ['prazoMax', 'Prazo máximo', 'x'],
   ['comprometimentoTotal', 'Comprometimento total (% da renda)', '%'],
   ['comprometimentoConstrutora', 'Construtora (% da renda)', '%'],

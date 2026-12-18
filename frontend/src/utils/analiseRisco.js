@@ -3,7 +3,7 @@
 // da proposta. Não declara aprovação: é uma leitura indicativa das políticas do ranking.
 //
 // Indicadores:
-//   • Pró-soluto (% do valor do imóvel) = saldo parcelado com a construtora ÷ valor do imóvel.
+//   • Pró-soluto = saldo parcelado com a construtora ÷ (valor final − descontos). Subsídio e FGTS não entram na base.
 //   • Comprometimento com a construtora = parcela mensal da construtora ÷ renda.
 //   • Comprometimento total = (parcela da construtora + parcela do financiamento + outras parcelas) ÷ renda.
 
@@ -83,6 +83,8 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
 
   const temProposta = Boolean(financeiro?.ok);
   const valorImovel = financeiro?.composicao?.valorImovel || null;
+  const descontos = (financeiro?.composicao?.itens || []).filter((x) => x.desconto).reduce((s, x) => s + x.valor, 0);
+  const baseProSoluto = valorImovel ? valorImovel - descontos : null;
   const proSoluto = temProposta ? financeiro.saldo : null;
   const parcelaConstrutora = temProposta ? financeiro.linear.parcela : null;
   const maiorEscalonada = temProposta ? Math.max(...financeiro.escalonado.grupos.map((g) => g.valor)) : null;
@@ -103,10 +105,10 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
     indicador({
       chave: 'proSoluto',
       rotulo: 'Pró-soluto',
-      formula: 'saldo parcelado com a construtora ÷ valor do imóvel',
-      valor: proSoluto != null && valorImovel ? proSoluto / valorImovel : null,
+      formula: 'saldo parcelado com a construtora ÷ (valor final − descontos)',
+      valor: proSoluto != null && baseProSoluto > 0 ? proSoluto / baseProSoluto : null,
       limite: politica ? pct.proSoluto : null,
-      base: valorImovel,
+      base: baseProSoluto > 0 ? baseProSoluto : null,
       usado: proSoluto,
       atencao,
     }),
@@ -153,8 +155,15 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
       if (ind.situacao === 'atencao') alertas.push({ nivel: 'medio', tipo: 'atencao', texto: `${ind.rotulo} de ${fmtPct(ind.valor)}, próximo do limite de ${fmtPct(ind.limite)} (margem de ${fmtPP(ind.margemPP)}).` });
     }
     if (ps.situacao === 'atencao') alertas.push({ nivel: 'medio', tipo: 'atencao', texto: `Pró-soluto de ${fmtPct(ps.valor)}, próximo do limite de ${fmtPct(ps.limite)}.` });
-    if (renda && maiorEscalonada != null && pct.comprometimentoConstrutora > 0 && maiorEscalonada / renda > pct.comprometimentoConstrutora + EPS) {
-      alertas.push({ nivel: 'medio', tipo: 'escalonado', texto: `No fluxo escalonado, a maior faixa (${fmtBRL(maiorEscalonada)}) compromete ${fmtPct(maiorEscalonada / renda)} da renda, acima do limite com a construtora.` });
+    // Fluxo escalonado: a maior faixa é o mês mais pesado para o cliente.
+    if (renda && maiorEscalonada != null && cliente.ranking !== 'nao_elegivel') {
+      if (maiorEscalonada / renda > pct.comprometimentoConstrutora + EPS) {
+        alertas.push({ nivel: 'medio', tipo: 'escalonado', texto: `No fluxo escalonado, a maior faixa (${fmtBRL(maiorEscalonada)}) compromete ${fmtPct(maiorEscalonada / renda)} da renda com a construtora, acima do limite de ${fmtPct(pct.comprometimentoConstrutora)}.` });
+      }
+      const totalEsc = (maiorEscalonada + (parcelaBanco ?? 0) + outras) / renda;
+      if (!faltaParcelaBanco && totalEsc > pct.comprometimentoTotal + EPS) {
+        alertas.push({ nivel: 'medio', tipo: 'escalonado', texto: `No fluxo escalonado, o comprometimento total chega a ${fmtPct(totalEsc)} da renda na maior faixa, acima do limite de ${fmtPct(pct.comprometimentoTotal)}.` });
+      }
     }
   }
 
