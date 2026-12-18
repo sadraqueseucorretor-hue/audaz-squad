@@ -204,11 +204,6 @@ export default function Home() {
             </a>
           </div>
           <div className="inicio-nav__acoes">
-            {SITE.simuladorUrl && (
-              <Link to="/simulador" className="inicio-nav__tabela inicio-nav__simulador" aria-label="Simulador" title="Simulador">
-                <Icon name="calc" size={18} /> <span className="inicio-nav__rotulo">Simulador</span>
-              </Link>
-            )}
             <Link to="/simulador/audaz" className="inicio-nav__tabela inicio-nav__simulador inicio-nav__destaque" aria-label="Simulador Audaz" title="Simulador Audaz">
               <Icon name="coin" size={18} /> <span className="inicio-nav__rotulo">Simulador Audaz</span>
             </Link>
