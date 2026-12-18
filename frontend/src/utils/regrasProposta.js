@@ -4,7 +4,7 @@
 // entra nele. O papel de cada linha na fórmula vem da SEÇÃO (desconto × recurso) e do `tipo` do
 // recurso, nunca do nome — renomear um item no admin não muda nenhuma conta.
 
-import { centavos } from './motorFinanceiro.js';
+import { centavos, diasNoMes } from './motorFinanceiro.js';
 
 export const SECOES = {
   cliente: 'Dados do cliente',
@@ -163,6 +163,22 @@ export function sinaisDoMotor(config, sinais = []) {
   return sinais
     .map((x, i) => ({ rotulo: rotuloSinal(config, i), valor: Number(x.valor) || 0, data: x.data }))
     .filter((x, i) => i === 0 || x.valor > 0);
+}
+
+/**
+ * Data da 1ª mensal logo depois dos sinais: mês seguinte ao último sinal com valor (o ato sempre conta),
+ * no mesmo dia de vencimento da 1ª mensal atual (padrão 15), ajustado ao fim do mês.
+ * @param sinais [{ valor (número), data }]
+ */
+export function primeiraMensalAposSinais(sinais = [], primeiroVencimentoAtual = '', diaPadrao = 15) {
+  const datas = sinais.filter((x, i) => (i === 0 || Number(x.valor) > 0) && ISO.test(x.data || '')).map((x) => x.data).sort();
+  const ultimo = datas[datas.length - 1];
+  if (!ultimo) return null;
+  const dia = ISO.test(primeiroVencimentoAtual || '') ? Number(primeiroVencimentoAtual.slice(8, 10)) : diaPadrao;
+  let a = Number(ultimo.slice(0, 4));
+  let m = Number(ultimo.slice(5, 7)) + 1;
+  if (m > 12) { m = 1; a += 1; }
+  return `${a}-${String(m).padStart(2, '0')}-${String(Math.min(dia, diasNoMes(a, m))).padStart(2, '0')}`;
 }
 
 export function podeAdicionarSinal(config, quantidade) {

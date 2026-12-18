@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { simular } from '../src/utils/motorFinanceiro.js';
 import {
   abatimentosDoMotor, comporDescontos, comporRecursos, configDoSimulador, dezembrosDisponiveis,
-  migrarSimulacao, podeAdicionarSinal, sinaisDoMotor, validarAnuais,
+  migrarSimulacao, podeAdicionarSinal, primeiraMensalAposSinais, sinaisDoMotor, validarAnuais,
 } from '../src/utils/regrasProposta.js';
 
 const cfg = configDoSimulador({});
@@ -70,4 +70,17 @@ test('migração: simulação antiga não perde valores', () => {
   assert.equal(m.recursos.outro_antigo_1.rotulo, 'Bônus');
   assert.equal(m.ranking, 'ouro');
   assert.equal(m.renda, '2.100,00');
+});
+
+test('1ª mensal acompanha os sinais: mês seguinte ao último sinal com valor, mesmo dia', () => {
+  const sinais = [{ valor: 1000, data: '2026-12-21' }, { valor: 0, data: '2027-01-20' }, { valor: 0, data: '2027-02-19' }, { valor: 0, data: '2027-03-21' }];
+  assert.equal(primeiraMensalAposSinais(sinais, '2027-01-15'), '2027-01-15'); // só o ato
+  sinais[1].valor = 500;
+  assert.equal(primeiraMensalAposSinais(sinais, '2027-01-15'), '2027-02-15'); // sinal 1 em jan → mensal em fev
+  sinais[3].valor = 500;
+  assert.equal(primeiraMensalAposSinais(sinais, '2027-02-15'), '2027-04-15'); // sinal 3 em mar → abr
+  sinais[3].valor = 0;
+  assert.equal(primeiraMensalAposSinais(sinais, '2027-04-15'), '2027-02-15'); // tirou o sinal 3 → volta
+  assert.equal(primeiraMensalAposSinais([{ valor: 1000, data: '2027-01-10' }], '2027-01-31'), '2027-02-28'); // fim do mês
+  assert.equal(primeiraMensalAposSinais([{ valor: 1000, data: '2027-12-10' }], '2027-12-15'), '2028-01-15'); // virada do ano
 });

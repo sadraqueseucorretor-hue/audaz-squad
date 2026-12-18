@@ -15,7 +15,7 @@ import { simular, somarMeses } from '../utils/motorFinanceiro.js';
 import { RANKINGS, politicasDoSite } from '../utils/analiseRisco.js';
 import {
   SECOES, abatimentosDoMotor, comporDescontos, comporRecursos, configDoSimulador, dezembrosDisponiveis,
-  migrarSimulacao, pendencias, podeAdicionarSinal, rotuloSinal, sinaisDoMotor, validarAnuais,
+  migrarSimulacao, pendencias, podeAdicionarSinal, primeiraMensalAposSinais, rotuloSinal, sinaisDoMotor, validarAnuais,
 } from '../utils/regrasProposta.js';
 import '../styles/simulador-audaz.css';
 
@@ -195,13 +195,21 @@ export default function SimuladorAudaz() {
   const mudaItem = (grupo, id, campo, valor) =>
     setS((x) => ({ ...x, [grupo]: { ...x[grupo], [id]: { ...(x[grupo]?.[id] || {}), [campo]: valor } } }));
 
+  // Ao mexer nos sinais, a 1ª mensal vai para o mês seguinte ao último sinal com valor (mesmo dia).
+  const comPrimeiraAjustada = (x) => {
+    const pv = primeiraMensalAposSinais(x.sinais.map((y) => ({ valor: lerNumero(y.valor), data: y.data })), x.primeiroVencimento);
+    return pv && pv !== x.primeiroVencimento ? { ...x, primeiroVencimento: pv } : x;
+  };
+  const mudaSinal = (i, campo, valor) =>
+    setS((x) => comPrimeiraAjustada({ ...x, sinais: x.sinais.map((it, k) => (k === i ? { ...it, [campo]: valor } : it)) }));
+
   function adicionarSinal() {
     setS((x) => {
       const ultimo = x.sinais[x.sinais.length - 1]?.data;
       return { ...x, sinais: [...x.sinais, { valor: '', data: ultimo ? somarMeses(ultimo, 1) : hojeISO() }] };
     });
   }
-  const removerSinal = (i) => setS((x) => ({ ...x, sinais: x.sinais.filter((_, k) => k !== i) }));
+  const removerSinal = (i) => setS((x) => comPrimeiraAjustada({ ...x, sinais: x.sinais.filter((_, k) => k !== i) }));
   const anosUsados = new Set(s.anuais.map((a) => a.data));
   const proximoDezembro = lido.disponiveis.find((d) => !anosUsados.has(d));
   const adicionarAnual = () => proximoDezembro && setS((x) => ({ ...x, anuais: [...x.anuais, { data: proximoDezembro, valor: '' }] }));
@@ -405,8 +413,8 @@ export default function SimuladorAudaz() {
       <Bloco key="sinais" id="secao-sinais" n={n} titulo={SECOES.sinais} ajuda="Os sinais abatem da entrada nas datas reais de vencimento. O sinal no ato é obrigatório. O prazo das parcelas não muda com a quantidade de sinais.">
         {s.sinais.map((x, i) => (
           <div key={i} className="sim__linha">
-            <Dinheiro rotulo={i === 0 ? `${rotuloSinal(config, 0)} (obrigatório)` : rotuloSinal(config, i)} valor={x.valor} onChange={(e) => mudaLista('sinais', i, 'valor', e.target.value)} />
-            <Campo rotulo="Vencimento"><input type="date" value={x.data} onChange={(e) => mudaLista('sinais', i, 'data', e.target.value)} /></Campo>
+            <Dinheiro rotulo={i === 0 ? `${rotuloSinal(config, 0)} (obrigatório)` : rotuloSinal(config, i)} valor={x.valor} onChange={(e) => mudaSinal(i, 'valor', e.target.value)} />
+            <Campo rotulo="Vencimento"><input type="date" value={x.data} onChange={(e) => mudaSinal(i, 'data', e.target.value)} /></Campo>
             {i >= config.sinais.rotulos.length ? (
               <button type="button" className="sim__remover" aria-label={`Remover ${rotuloSinal(config, i)}`} onClick={() => removerSinal(i)}><Icon name="close" size={16} /></button>
             ) : <span className="sim__remover sim__remover--vazio" />}
