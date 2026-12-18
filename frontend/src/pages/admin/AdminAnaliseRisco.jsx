@@ -5,7 +5,7 @@ import { mensagemErro, salvarSite } from '../../services/admin.js';
 import { BASES_PRO_SOLUTO, BASE_PADRAO, POLITICAS_PADRAO, RANKINGS, politicasDoSite } from '../../utils/analiseRisco.js';
 
 // Admin → Análise de risco: políticas de cada ranking e a faixa de "atenção" do Simulador Audaz.
-// Fica na config do site: analiseRisco = { politicas: { ouro: {...} }, atencao: 0.9 }. Percentuais em fração.
+// Fica na config do site: analiseRisco = { politicas: { ouro: {...} }, baseProSoluto }. Percentuais em fração.
 const CAMPOS = [
   ['proSoluto', 'Pró-soluto', '%'],
   ['prazoMax', 'Prazo máximo', 'x'],
@@ -21,9 +21,8 @@ const daTela = (t, un) => {
 };
 
 function formDoSite(site) {
-  const { politicas, atencao, baseProSoluto } = politicasDoSite(site);
+  const { politicas, baseProSoluto } = politicasDoSite(site);
   return {
-    atencao: paraTela(atencao, '%'),
     baseProSoluto,
     politicas: Object.fromEntries(RANKINGS.filter(editavel).map((k) => [k, Object.fromEntries(CAMPOS.map(([c, , un]) => [c, paraTela(politicas[k][c], un)]))])),
   };
@@ -51,11 +50,9 @@ export default function AdminAnaliseRisco() {
         politicas[k][c] = v;
       }
     }
-    const atencao = daTela(form.atencao, '%');
-    if (atencao == null || atencao <= 0 || atencao >= 1) return setAviso({ erro: true, texto: 'A faixa de atenção deve ficar entre 1% e 99% do limite.' });
     setSalvando(true);
     try {
-      await salvarSite({ analiseRisco: { politicas, atencao, baseProSoluto: form.baseProSoluto } });
+      await salvarSite({ analiseRisco: { politicas, baseProSoluto: form.baseProSoluto } });
       setAviso({ texto: 'Salvo! O Simulador Audaz já usa estas políticas.' });
     } catch (falha) {
       setAviso({ erro: true, texto: mensagemErro(falha) });
@@ -97,7 +94,7 @@ export default function AdminAnaliseRisco() {
             </tbody>
           </table>
         </div>
-        <button type="button" className="btn btn--ghost" onClick={() => setForm((f) => ({ ...f, ...formDoSite({}), atencao: f.atencao, baseProSoluto: f.baseProSoluto }))}>Voltar à tabela de referência</button>
+        <button type="button" className="btn btn--ghost" onClick={() => setForm((f) => ({ ...f, ...formDoSite({}), baseProSoluto: f.baseProSoluto }))}>Voltar à tabela de referência</button>
       </fieldset>
 
       <fieldset className="admin-bloco">
@@ -114,17 +111,6 @@ export default function AdminAnaliseRisco() {
         ))}
       </fieldset>
 
-      <fieldset className="admin-bloco">
-        <legend>Faixa de atenção</legend>
-        <p className="admin-dica admin-dica--bloco">
-          O indicador fica “ATENÇÃO — PRÓXIMO DO LIMITE” a partir desta porcentagem do limite oficial. Os limites não mudam:
-          acima do limite continua “FORA DO LIMITE”. Ex.: 90% num limite de 50% → atenção a partir de 45%.
-        </p>
-        <label className="arisco__campo arisco__campo--atencao">
-          <input inputMode="decimal" value={form.atencao} onChange={(e) => setForm((f) => ({ ...f, atencao: e.target.value }))} aria-label="Faixa de atenção" />
-          <span>% do limite</span>
-        </label>
-      </fieldset>
 
       <div className="admin-rodape">
         {aviso && <p className={aviso.erro ? 'admin-erro' : 'admin-ok'}>{aviso.texto}</p>}

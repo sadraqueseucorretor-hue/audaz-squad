@@ -24,9 +24,6 @@ export const POLITICAS_PADRAO = {
   nao_elegivel: { rotulo: 'Não elegível', proSoluto: 0, prazoMax: 0, comprometimentoTotal: null, comprometimentoConstrutora: 0 },
 };
 
-/** "Atenção" a partir de 90% do limite oficial (configurável; não muda o limite). */
-export const ATENCAO_PADRAO = 0.9;
-
 /** Base (denominador) do pró-soluto. */
 export const BASES_PRO_SOLUTO = {
   menos_sinais: 'valor final − descontos − sinais',
@@ -37,11 +34,10 @@ export const BASE_PADRAO = 'menos_sinais';
 
 export const SITUACAO = {
   dentro: 'DENTRO DO LIMITE',
-  atencao: 'ATENÇÃO — PRÓXIMO DO LIMITE',
   fora: 'FORA DO LIMITE',
   sem_dados: 'DADOS INSUFICIENTES',
 };
-const GRAVIDADE = { sem_dados: -1, dentro: 0, atencao: 1, fora: 2 };
+const GRAVIDADE = { sem_dados: -1, dentro: 0, fora: 2 };
 const pior = (lista) => lista.reduce((a, b) => (GRAVIDADE[b] > GRAVIDADE[a] ? b : a), 'dentro');
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -53,25 +49,21 @@ export function politicasDoSite(site) {
   const politicas = Object.fromEntries(
     RANKINGS.map((k) => [k, { ...POLITICAS_PADRAO[k], ...(salvas[k] || {}), rotulo: POLITICAS_PADRAO[k].rotulo }]),
   );
-  const a = Number(site?.analiseRisco?.atencao);
   const base = site?.analiseRisco?.baseProSoluto;
   return {
     politicas,
-    atencao: a > 0 && a < 1 ? a : ATENCAO_PADRAO,
     baseProSoluto: BASES_PRO_SOLUTO[base] ? base : BASE_PADRAO,
   };
 }
 
-/** Situação de um indicador frente ao limite oficial e à faixa de atenção. */
-export function situacao(valor, limite, atencao = ATENCAO_PADRAO) {
+/** Situação de um indicador: passou do limite oficial → fora (vermelho); até o limite → dentro (verde). */
+export function situacao(valor, limite) {
   if (valor == null || limite == null) return 'sem_dados';
-  if (valor > limite + EPS) return 'fora';
-  if (limite > 0 && valor >= limite * atencao - EPS) return 'atencao';
-  return 'dentro';
+  return valor > limite + EPS ? 'fora' : 'dentro';
 }
 
 /** Indicador com a memória de cálculo completa (entradas, numerador, denominador, resultado sem arredondar). */
-function indicador({ chave, rotulo, formula, entradas, numerador, denominador, limite, atencao, margemRotulo }) {
+function indicador({ chave, rotulo, formula, entradas, numerador, denominador, limite, margemRotulo }) {
   const valor = numerador != null && denominador > 0 ? numerador / denominador : null;
   return {
     chave,
@@ -82,7 +74,7 @@ function indicador({ chave, rotulo, formula, entradas, numerador, denominador, l
     denominador,
     valor, // fração, sem arredondar
     limite, // fração
-    situacao: situacao(valor, limite, atencao),
+    situacao: situacao(valor, limite),
     margemPP: valor != null && limite != null ? (limite - valor) * 100 : null, // pontos percentuais
     // Margem em reais: quanto ainda cabe no numerador (negativo = quanto passou).
     margemValor: valor != null && limite != null ? limite * denominador - numerador : null,
@@ -100,10 +92,10 @@ const mesAno = (iso) => {
  * Avalia a proposta.
  * @param financeiro  resultado de simular() (motor financeiro) — só leitura.
  * @param cliente     { ranking, renda, parcelaFinanciamento, outrasParcelas } (números; vazio = null)
- * @param config      { politicas, atencao, baseProSoluto } — de politicasDoSite()
+ * @param config      { politicas, baseProSoluto } — de politicasDoSite()
  */
 export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
-  const { politicas, atencao } = config;
+  const { politicas } = config;
   const baseProSoluto = config.baseProSoluto || BASE_PADRAO;
   const alertas = [];
   const politica = politicas[cliente?.ranking] || null;
@@ -155,7 +147,6 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
       numerador: proSoluto,
       denominador: valorImovel ? valorImovel - descontos - abateSinais : null,
       limite: politica ? pct.proSoluto : null,
-      atencao,
       margemRotulo: 'pró-soluto',
     }),
     total: indicador({
@@ -166,7 +157,6 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
       numerador: parcelaConstrutora != null && !faltaParcelaBanco ? parcelaConstrutora + banco + outras : null,
       denominador: renda,
       limite: politica ? pct.comprometimentoTotal : null,
-      atencao,
       margemRotulo: 'por mês',
     }),
     construtora: indicador({
@@ -177,7 +167,6 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
       numerador: parcelaConstrutora,
       denominador: renda,
       limite: politica ? pct.comprometimentoConstrutora : null,
-      atencao,
       margemRotulo: 'por mês',
     }),
   };
@@ -191,13 +180,13 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
     const construtora = indicador({
       chave: 'construtora', rotulo: 'Construtora', formula: 'parcela da faixa ÷ renda',
       entradas: [['Parcela da faixa', g.valor], ...entradasRenda],
-      numerador: g.valor, denominador: renda, limite: politica ? pct.comprometimentoConstrutora : null, atencao, margemRotulo: 'por mês',
+      numerador: g.valor, denominador: renda, limite: politica ? pct.comprometimentoConstrutora : null, margemRotulo: 'por mês',
     });
     const total = indicador({
       chave: 'total', rotulo: 'Total', formula: '(parcela da faixa + financiamento + outras parcelas) ÷ renda',
       entradas: entradasTotal(g.valor, 'Parcela da faixa'),
       numerador: faltaParcelaBanco ? null : g.valor + banco + outras, denominador: renda,
-      limite: politica ? pct.comprometimentoTotal : null, atencao, margemRotulo: 'por mês',
+      limite: politica ? pct.comprometimentoTotal : null, margemRotulo: 'por mês',
     });
     return {
       de: g.de, ate: g.ate, periodo, meses: datas[0] ? `${mesAno(datas[0])} a ${mesAno(datas[1])}` : '',
@@ -221,13 +210,11 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
     if (!naoElegivel && (prazo > pct.prazoMax || ind.proSoluto.situacao === 'fora')) {
       comuns.push({ nivel: 'alto', tipo: 'ranking', texto: `Plano incompatível com o ranking ${pct.rotulo}: ajuste o prazo ou o pró-soluto.` });
     }
-    if (ind.proSoluto.situacao === 'atencao') comuns.push({ nivel: 'medio', tipo: 'atencao', texto: `Pró-soluto de ${fmtPct(ind.proSoluto.valor)}, próximo do limite de ${fmtPct(ind.proSoluto.limite)}.` });
     alertas.push(...comuns);
 
     if (!naoElegivel) {
       for (const i of [ind.total, ind.construtora]) {
         if (i.situacao === 'fora') alertas.push({ nivel: 'alto', tipo: 'limite', texto: `Fluxo linear: ${i.rotulo.toLowerCase()} de ${fmtPct(i.valor)} acima do limite de ${fmtPct(i.limite)}.` });
-        if (i.situacao === 'atencao') alertas.push({ nivel: 'medio', tipo: 'atencao', texto: `Fluxo linear: ${i.rotulo.toLowerCase()} de ${fmtPct(i.valor)}, próximo do limite de ${fmtPct(i.limite)} (margem de ${fmtPP(i.margemPP)}).` });
       }
       for (const f of faixas) {
         for (const [i, nome] of [[f.total, 'comprometimento total'], [f.construtora, 'comprometimento com a construtora']]) {
@@ -241,7 +228,7 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
 
   // ---- resultado de cada fluxo e geral ----
   const completo = Boolean(temProposta && politica && renda && !faltaParcelaBanco);
-  const sitComuns = comuns.some((a) => a.nivel === 'alto') ? 'fora' : comuns.some((a) => a.nivel === 'medio') ? 'atencao' : 'dentro';
+  const sitComuns = comuns.some((a) => a.nivel === 'alto') ? 'fora' : 'dentro';
   const planos = completo ? {
     linear: naoElegivel ? 'fora' : pior([sitComuns, ind.total.situacao, ind.construtora.situacao]),
     escalonado: naoElegivel ? 'fora' : pior([sitComuns, ...faixas.map((f) => f.situacao)]),
@@ -253,7 +240,6 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
   return {
     ranking: cliente?.ranking || null,
     politica,
-    atencao,
     baseProSoluto,
     indicadores,
     escalonado: { faixas, faixaMaior, situacao: planos.escalonado },

@@ -260,17 +260,14 @@
 .risco__resumo strong { font-size: 15px; }
 .risco__resumo--incompleta { background: #f4f5f7; border-color: #dde0e5; color: #4a5260; }
 .risco__resumo--dentro { background: #e9f7ef; border-color: #a8dcbc; color: #1d6b3d; }
-.risco__resumo--atencao { background: #fff7e0; border-color: #f0d58a; color: #6b5200; }
 .risco__resumo--fora { background: #fdecee; border-color: #f2b1ba; color: #a3132b; }
 .risco__indicadores { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .risco__ind { --cor: #8a93a3; --fundo: #f4f5f7; border: 1px solid var(--borda); border-left: 5px solid var(--cor); border-radius: var(--raio-sm); padding: 12px 14px; display: grid; gap: 8px; }
 .risco__ind--dentro { --cor: #1f9d55; --fundo: #e9f7ef; }
-.risco__ind--atencao { --cor: #d99a00; --fundo: #fff4d6; }
 .risco__ind--fora { --cor: #d7263d; --fundo: #fdecee; }
 .risco__ind header { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .risco__ind h3 { margin: 0; font-size: 14px; }
 .risco__selo { font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em; padding: 3px 7px; border-radius: 999px; background: var(--fundo); color: var(--cor); }
-.risco__ind--atencao .risco__selo { color: #8a6200; }
 .risco__valor { font-family: var(--fonte-titulo); font-size: 26px; font-weight: 700; color: var(--azul); display: flex; align-items: baseline; gap: 8px; }
 .risco__valor small { font-family: var(--fonte-corpo, inherit); font-size: 13px; font-weight: 500; color: var(--texto-suave); }
 .risco__barra { position: relative; height: 8px; border-radius: 999px; background: #eceef2; }
@@ -293,7 +290,6 @@
 .risco__planos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .risco__plano { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #fff; border: 1px solid currentColor; }
 .risco__plano--dentro { color: #1d6b3d; }
-.risco__plano--atencao { color: #8a6200; }
 .risco__plano--fora { color: #a3132b; }
 .risco__memoria-botao { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--azul); cursor: pointer; }
 .risco__memoria { display: grid; gap: 2px; font-size: 12.5px; padding: 8px 10px; border-radius: var(--raio-sm); background: var(--gelo); }
@@ -310,7 +306,6 @@
 .risco__tabela td small { display: block; color: var(--texto-suave); font-size: 11.5px; }
 .risco__tabela tr { --cor: #8a93a3; --fundo: #f4f5f7; }
 .risco__faixa--dentro { --cor: #1f9d55 !important; --fundo: #e9f7ef !important; }
-.risco__faixa--atencao { --cor: #8a6200 !important; --fundo: #fff4d6 !important; }
 .risco__faixa--fora { --cor: #d7263d !important; --fundo: #fdecee !important; background: #fff8f9; }
 .risco__maior { display: inline-block; margin-left: 6px; font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--azul); background: var(--gelo); padding: 1px 6px; border-radius: 999px; }
 .risco__homologacao { display: grid; gap: 10px; border-top: 1px solid var(--borda); padding-top: 12px; }

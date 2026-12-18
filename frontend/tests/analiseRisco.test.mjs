@@ -46,9 +46,9 @@ test('homologação: comprometimento total 49,31% e construtora 19,96%', () => {
   const r = analisarRisco(proposta(HOMOLOGACAO), CLIENTE);
   assert.equal(ind(r, 'total').numerador, 419.17 + 616.44);
   assert.equal(dois(ind(r, 'total').valor), '49.31');
-  assert.equal(ind(r, 'total').situacao, 'atencao');
+  assert.equal(ind(r, 'total').situacao, 'dentro'); // passou → verde
   assert.equal(dois(ind(r, 'construtora').valor), '19.96');
-  assert.equal(ind(r, 'construtora').situacao, 'atencao');
+  assert.equal(ind(r, 'construtora').situacao, 'dentro');
   const comp = compararHomologacao(r.indicadores, { proSoluto: 9.93, total: 49.31, construtora: 19.96 });
   assert.ok(comp.every((c) => c.confere), JSON.stringify(comp));
 });
@@ -57,11 +57,11 @@ test('homologação: escalonado avaliado por faixa; a faixa 22–42 passa do tot
   const r = analisarRisco(proposta(HOMOLOGACAO), CLIENTE);
   const f = r.escalonado.faixas;
   assert.deepEqual(f.map((x) => dois(x.total.valor)), ['50.65', '51.07', '49.15', '42.88']);
-  assert.deepEqual(f.map((x) => x.total.situacao), ['fora', 'fora', 'atencao', 'dentro']);
+  assert.deepEqual(f.map((x) => x.total.situacao), ['fora', 'fora', 'dentro', 'dentro']);
   assert.equal(r.escalonado.faixaMaior.periodo, 'parcelas 22–42');
-  assert.equal(r.planos.linear, 'atencao');
+  assert.equal(r.planos.linear, 'dentro');
   assert.equal(r.planos.escalonado, 'fora');
-  assert.equal(r.resumo, 'atencao'); // o linear se enquadra, com atenção
+  assert.equal(r.resumo, 'dentro'); // o linear se enquadra
   assert.ok(r.alertas.some((a) => a.tipo === 'escalonado' && a.texto.includes('parcelas 22–42') && a.texto.includes('51,07%')));
   assert.ok(!JSON.stringify(r).toLowerCase().includes('aprovad'));
 });
@@ -84,14 +84,14 @@ test('motor real: pró-soluto do cenário calculado por simular() dá 9,93%', ()
   assert.match(r.escalonado.faixas[0].meses, /jan\/2027/);
 });
 
-test('situação: limites oficiais e faixa de atenção configurável', () => {
-  assert.equal(situacao(0.5, 0.5), 'atencao'); // no limite ainda não está fora
+test('situação: só dentro (verde) ou fora (vermelho), sem faixa de atenção', () => {
+  assert.equal(situacao(0.5, 0.5), 'dentro'); // no limite ainda passa
+  assert.equal(situacao(0.4999, 0.5), 'dentro');
   assert.equal(situacao(0.5001, 0.5), 'fora');
   assert.equal(situacao(0.44, 0.5), 'dentro');
-  assert.equal(situacao(0.44, 0.5, 0.85), 'atencao');
   assert.equal(situacao(null, 0.5), 'sem_dados');
   const cfg = politicasDoSite({ analiseRisco: { atencao: 0.95, baseProSoluto: 'menos_ato', politicas: { ouro: { comprometimentoTotal: 0.55 } } } });
-  assert.equal(cfg.atencao, 0.95);
+  assert.equal(cfg.atencao, undefined); // config antiga com atenção é ignorada
   assert.equal(cfg.baseProSoluto, 'menos_ato');
   assert.equal(cfg.politicas.ouro.comprometimentoTotal, 0.55);
   assert.equal(cfg.politicas.ouro.proSoluto, 0.2);

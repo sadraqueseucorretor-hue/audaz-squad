@@ -9,10 +9,9 @@ const pct2 = (n) => (n == null ? '—' : `${n.toLocaleString('pt-BR', { minimumF
 const RESUMO = {
   incompleta: { titulo: 'Análise incompleta', texto: 'Faltam dados para avaliar a proposta.' },
   dentro: { titulo: 'Sem pendências nas políticas do ranking', texto: 'Os indicadores estão dentro dos limites. Isso não é aprovação: a decisão é da análise de crédito.' },
-  atencao: { titulo: 'Atenção', texto: 'Há indicadores próximos do limite. Não é aprovação nem reprovação: confira os riscos abaixo.' },
   fora: { titulo: 'Fora da política', texto: 'Nenhum dos fluxos se enquadra nas políticas do ranking. Ajuste o plano ou revise o enquadramento.' },
 };
-const PLANO = { dentro: 'Dentro do limite', atencao: 'Atenção', fora: 'Fora do limite', sem_dados: 'Dados insuficientes' };
+const PLANO = { dentro: 'Dentro do limite', fora: 'Fora do limite', sem_dados: 'Dados insuficientes' };
 
 // Painel ANÁLISE DE RISCO DO CLIENTE: só lê o resultado do motor financeiro (r) e os dados do cliente.
 // Nada aqui muda os valores da proposta.
@@ -63,7 +62,6 @@ export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNu
           <b>Política {p.rotulo}:</b>{' '}
           {a.ranking === 'nao_elegivel' ? 'não parcela pró-soluto.'
             : `pró-soluto até ${fmtPct(p.proSoluto)} · prazo até ${p.prazoMax}x · comprometimento total até ${fmtPct(p.comprometimentoTotal)} · construtora até ${fmtPct(p.comprometimentoConstrutora)}.`}
-          {' '}Atenção a partir de {Math.round(a.atencao * 100)}% do limite.
         </p>
       )}
 
@@ -80,7 +78,7 @@ export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNu
 
       <h3 className="risco__subtitulo">Fluxo linear</h3>
       <div className="risco__indicadores">
-        {a.indicadores.map((i) => <CartaoIndicador key={i.chave} i={i} atencao={a.atencao} />)}
+        {a.indicadores.map((i) => <CartaoIndicador key={i.chave} i={i} />)}
       </div>
 
       {escalonado && a.escalonado.faixas.length > 0 && (
@@ -183,7 +181,7 @@ const margem = (i) => (i.margemPP == null ? '—' : (
   <>{fmtPP(i.margemPP)}<small>{i.margemValor >= 0 ? `cabe ${brl(i.margemValor)}` : `passou ${brl(-i.margemValor)}`}</small></>
 ));
 
-function CartaoIndicador({ i, atencao }) {
+function CartaoIndicador({ i }) {
   const [aberto, setAberto] = useState(false);
   return (
     <article className={`risco__ind risco__ind--${i.situacao}`}>
@@ -195,7 +193,6 @@ function CartaoIndicador({ i, atencao }) {
       {i.valor != null && i.limite != null && (
         <div className="risco__barra" aria-hidden="true">
           <i style={{ width: `${Math.min(100, i.limite > 0 ? (i.valor / i.limite) * 100 : 100)}%` }} />
-          <b style={{ left: `${atencao * 100}%` }} />
         </div>
       )}
       <dl>

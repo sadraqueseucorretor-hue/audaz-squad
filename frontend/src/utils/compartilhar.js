@@ -10,7 +10,6 @@ const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
 const RESUMO_RISCO = {
   incompleta: 'Análise incompleta (faltam dados)',
   dentro: 'Sem pendências nas políticas do ranking (não é aprovação)',
-  atencao: 'Atenção: indicadores próximos do limite',
   fora: 'Fora da política do ranking',
 };
 
