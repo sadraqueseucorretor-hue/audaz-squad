@@ -12,7 +12,7 @@ export const SECOES = {
   descontos: 'Descontos comerciais',
   composicao: 'Composição financeira',
   sinais: 'Ato e sinais',
-  parcelamento: 'Parcelamento corrigido',
+  parcelamento: 'Parcelamento',
 };
 
 export const CAMPOS_OBRIGATORIOS = {
@@ -53,6 +53,8 @@ export const CONFIG_PADRAO = {
   ],
   sinais: { rotulos: ['Sinal no ato', 'Sinal 1', 'Sinal 2', 'Sinal 3'], permitirAdicionar: true, maximo: 8 },
   anuais: { habilitado: true, limiteRenda: 0.5, dia: 15 },
+  // correção das mensais em % ao mês (só o admin vê e altera; vale para simulações novas)
+  correcao: { pre: 0.5, pos: 1.5 },
   mostrarLinear: true,
   prazos: [12, 24, 36, 48, 60, 72, 84, 96, 120, 150],
   prazoPadrao: 84,
@@ -67,6 +69,9 @@ export const CONFIG_PADRAO = {
 const lista = (v, padrao) => (Array.isArray(v) ? v : padrao);
 
 /** Configuração efetiva do simulador: o padrão com o que o admin salvou (config do site `simulador`). */
+const taxa = (v, padrao) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) < 20 && v !== '' && v != null ? Number(v) : padrao);
+const taxas = (c = {}) => ({ pre: taxa(c?.pre, CONFIG_PADRAO.correcao.pre), pos: taxa(c?.pos, CONFIG_PADRAO.correcao.pos) });
+
 export function configDoSimulador(site) {
   const c = site?.simulador || {};
   const ordem = lista(c.ordemSecoes, []).filter((k) => SECOES[k]);
@@ -77,6 +82,7 @@ export function configDoSimulador(site) {
     recursos: lista(c.recursos, CONFIG_PADRAO.recursos),
     sinais: { ...CONFIG_PADRAO.sinais, ...(c.sinais || {}) },
     anuais: { ...CONFIG_PADRAO.anuais, ...(c.anuais || {}) },
+    correcao: taxas(c.correcao),
     prazos: lista(c.prazos, CONFIG_PADRAO.prazos).filter((n) => Number.isInteger(n) && n > 0),
     faixas: lista(c.faixas, CONFIG_PADRAO.faixas).filter((n) => Number.isInteger(n) && n > 0),
     camposObrigatorios: { ...(c.camposObrigatorios || {}) },

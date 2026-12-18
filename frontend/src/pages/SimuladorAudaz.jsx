@@ -44,8 +44,6 @@ export function lerNumero(texto) {
   return Number.isFinite(n) ? n : 0;
 }
 const lerOuNulo = (t) => (String(t ?? '').trim() ? lerNumero(t) : null);
-const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const mesAno = (iso) => (iso ? `${MESES[Number(iso.slice(5, 7)) - 1]}/${iso.slice(0, 4)}` : '—');
 const hojeISO = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no fuso local
 
 function simulacaoNova(config) {
@@ -66,7 +64,8 @@ function simulacaoNova(config) {
     anuais: [],
     // 6. parcelamento
     prazo: config.prazoPadrao, prazoPersonalizado: '', primeiroVencimento: somarMeses(dia15, 1), mesesAteEntrega: '',
-    taxaPre: '0,5', taxaPos: '1,5', faixas: config.faixasPadrao,
+    // correção definida no Admin › Simulador (o corretor não vê); fica gravada em cada simulação
+    taxaPre: String(config.correcao.pre).replace('.', ','), taxaPos: String(config.correcao.pos).replace('.', ','), faixas: config.faixasPadrao,
     verEscalonado: false, // o foco é o linear: o escalonado só aparece quando o plano precisa
     // análise de risco (módulo separado): outras parcelas e comparação de homologação
     risco: { outrasParcelas: '', referencia: {} },
@@ -569,7 +568,7 @@ export default function SimuladorAudaz() {
     ),
 
     parcelamento: (n) => (
-      <Bloco key="parcelamento" id="secao-parcelamento" n={n} titulo={SECOES.parcelamento} ajuda="O prazo é independente dos sinais: 84 parcelas continuam 84. O mês da simulação é o mês 1; a taxa pré-chaves vale até a entrega e a pós-chaves depois.">
+      <Bloco key="parcelamento" id="secao-parcelamento" n={n} titulo={SECOES.parcelamento} ajuda="Quantidade de parcelas e data da 1ª. A parcela já sai com a correção de obra.">
         <Faixa itens={[['Saldo restante da entrada', brl(r.saldo), true, r.saldo < 0]]} />
         <div className="sim__campos">
           <Campo rotulo="Quantidade de parcelas">
@@ -582,8 +581,6 @@ export default function SimuladorAudaz() {
             <Campo rotulo="Parcelas (personalizado)"><input inputMode="numeric" value={s.prazoPersonalizado} onChange={muda('prazoPersonalizado')} /></Campo>
           )}
           <Campo rotulo="Data da 1ª parcela"><input type="date" value={s.primeiroVencimento} onChange={muda('primeiroVencimento')} /></Campo>
-          <Campo rotulo="Correção pré-chaves (% a.m.)"><input inputMode="decimal" value={s.taxaPre} onChange={muda('taxaPre')} /></Campo>
-          <Campo rotulo="Correção pós-chaves (% a.m.)"><input inputMode="decimal" value={s.taxaPos} onChange={muda('taxaPos')} /></Campo>
           <Campo rotulo="Entrega do empreendimento">
             {mesesCalc != null ? (
               <input value={`${entregaTexto} · ${s.mesesAteEntrega} meses`} readOnly className="sim__somente-leitura" />
@@ -599,15 +596,6 @@ export default function SimuladorAudaz() {
             <button type="button" className="sim__link" onClick={() => setS((x) => ({ ...x, primeiroVencimento: sugestaoPrimeira }))}>Usar {dataBR(sugestaoPrimeira)}</button>
           </p>
         )}
-        {r.ok && (
-          <ul className="sim__fatos">
-            <li>Sinais: {dataBR(r.datas.primeiroSinal)} a {dataBR(r.datas.ultimoSinal)} ({r.sinais.length} {r.sinais.length === 1 ? 'sinal' : 'sinais'} em {r.datas.competenciasSinais.length} {r.datas.competenciasSinais.length === 1 ? 'competência' : 'competências'})</li>
-            {r.anuais.length > 0 && <li>Anuais: {r.anuais.map((a) => dataBR(a.data)).join(', ')}</li>}
-            <li>Parcelas: {dataBR(r.datas.primeiraParcela)} a {dataBR(r.datas.ultimaParcela)} · mensais</li>
-            <li>{r.linear.parcelasPre} parcelas pré-chaves · {r.linear.parcelasPos} pós-chaves</li>
-            <li>1ª parcela no mês {r.datas.mesDaPrimeiraParcela} da simulação · correção pós-chaves a partir de {mesAno(r.datas.inicioPosChaves)}</li>
-          </ul>
-        )}
       </Bloco>
     ),
   };
@@ -622,7 +610,7 @@ export default function SimuladorAudaz() {
           <Logo compacto />
           <div className="sim__titulo">
             <strong>Simulador Audaz</strong>
-            <span>Montagem de proposta · fluxo corrigido</span>
+            <span>Montagem de proposta</span>
           </div>
           {(!plano || plano.token) && (
             <button type="button" className="visor__botao visor__botao--claro" onClick={() => setCompartilhando({ atualizado: Boolean(origem) && alterado })} disabled={!ok} title={ok ? undefined : 'Complete a simulação para compartilhar'}>

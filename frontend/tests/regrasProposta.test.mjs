@@ -84,3 +84,9 @@ test('1ª mensal acompanha os sinais: mês seguinte ao último sinal com valor, 
   assert.equal(primeiraMensalAposSinais([{ valor: 1000, data: '2027-01-10' }], '2027-01-31'), '2027-02-28'); // fim do mês
   assert.equal(primeiraMensalAposSinais([{ valor: 1000, data: '2027-12-10' }], '2027-12-15'), '2028-01-15'); // virada do ano
 });
+
+test('correção das parcelas vem do admin (padrão 0,5% / 1,5% a.m.); valor inválido volta ao padrão', () => {
+  assert.deepEqual(configDoSimulador({}).correcao, { pre: 0.5, pos: 1.5 });
+  assert.deepEqual(configDoSimulador({ simulador: { correcao: { pre: 0.6, pos: 1.2 } } }).correcao, { pre: 0.6, pos: 1.2 });
+  assert.deepEqual(configDoSimulador({ simulador: { correcao: { pre: 'x', pos: -1 } } }).correcao, { pre: 0.5, pos: 1.5 });
+});

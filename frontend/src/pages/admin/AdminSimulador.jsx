@@ -71,8 +71,14 @@ export default function AdminSimulador() {
     if (cfg.camposAdicionais.some((c) => !String(c.rotulo || '').trim())) return setAviso({ erro: true, texto: 'Todo campo adicional precisa de um nome.' });
     const limiteRenda = Number(cfg.anuais.limiteRenda);
     if (!(limiteRenda > 0 && limiteRenda <= 1)) return setAviso({ erro: true, texto: 'O limite dos anuais deve ficar entre 1% e 100% da renda.' });
+    const pre = Number(cfg.correcao.pre);
+    const pos = Number(cfg.correcao.pos);
+    if (![pre, pos].every((v) => Number.isFinite(v) && v >= 0 && v < 20) || String(cfg.correcao.pre).trim() === '' || String(cfg.correcao.pos).trim() === '') {
+      return setAviso({ erro: true, texto: 'As taxas de correção devem ser números entre 0 e 20 (% ao mês).' });
+    }
     const final = {
       ...cfg,
+      correcao: { pre, pos },
       recursos: cfg.recursos.map(({ novo, ...r }) => r), // eslint-disable-line no-unused-vars
       prazos,
       faixas,
@@ -192,6 +198,19 @@ export default function AdminSimulador() {
           </label>
         </div>
         <p className="admin-dica">Regras fixas: vencimento só em dezembro, só até a entrega, e o valor sai do saldo a parcelar.</p>
+      </fieldset>
+
+      <fieldset className="admin-bloco">
+        <legend>Correção das parcelas (só no admin)</legend>
+        <p className="admin-dica admin-dica--bloco">Taxas usadas pelo motor financeiro nas simulações novas. O corretor não vê estes campos; cada simulação salva ou compartilhada guarda as taxas com que foi feita.</p>
+        <div className="asim__grade">
+          <label className="campo"><span>Correção pré-chaves (% ao mês)</span>
+            <input inputMode="decimal" value={String(cfg.correcao.pre).replace('.', ',')} onChange={(e) => set('correcao', { ...cfg.correcao, pre: e.target.value.replace(',', '.') })} />
+          </label>
+          <label className="campo"><span>Correção pós-chaves (% ao mês)</span>
+            <input inputMode="decimal" value={String(cfg.correcao.pos).replace('.', ',')} onChange={(e) => set('correcao', { ...cfg.correcao, pos: e.target.value.replace(',', '.') })} />
+          </label>
+        </div>
       </fieldset>
 
       <fieldset className="admin-bloco">
