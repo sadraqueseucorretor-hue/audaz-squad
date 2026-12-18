@@ -4,6 +4,7 @@ import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import BuscaEmpreendimento from '../components/BuscaEmpreendimento.jsx';
 import EscolherUnidade from '../components/EscolherUnidade.jsx';
+import AnaliseRisco from '../components/AnaliseRisco.jsx';
 import { listarEmpreendimentosBV } from '../services/api.js';
 import {
   acharPorNome, empreendimentosVisiveis, entregaDoEmpreendimento, mesesAteEntrega, textoEntrega,
@@ -11,6 +12,7 @@ import {
 import { useDados } from '../context/DadosContext.jsx';
 import { tituloDaAba } from '../utils/tituloAba.js';
 import { simular, somarMeses } from '../utils/motorFinanceiro.js';
+import { politicasDoSite } from '../utils/analiseRisco.js';
 import '../styles/simulador-audaz.css';
 
 // Simulador próprio do Audaz: a tela só coleta os dados e exibe; todas as contas ficam no
@@ -49,6 +51,8 @@ function simulacaoNova() {
     prazo: 84, prazoPersonalizado: '',
     dataSimulacao: hoje, primeiroVencimento: somarMeses(dia15, 1), mesesAteEntrega: '',
     taxaPre: '0,5', taxaPos: '1,5', faixas: 4,
+    // Dados do cliente para a análise de risco (o motor financeiro não usa).
+    risco: { ranking: '', renda: '', parcelaFinanciamento: '', outrasParcelas: '' },
   };
 }
 
@@ -158,6 +162,7 @@ export default function SimuladorAudaz() {
   const empEscolhido = empreendimentos.find((e) => String(e.id) === s.empreendimentoId);
 
   const r = useMemo(() => simular(paraMotor(s)), [s]);
+  const configRisco = useMemo(() => politicasDoSite(site), [site]);
   const muda = (campo) => (e) => setS((x) => ({ ...x, [campo]: e.target.value }));
   const mudaLista = (lista, i, campo, valor) =>
     setS((x) => ({ ...x, [lista]: x[lista].map((it, k) => (k === i ? { ...it, [campo]: valor } : it)) }));
@@ -404,6 +409,14 @@ export default function SimuladorAudaz() {
             </div>
           </aside>
         </div>
+
+        <AnaliseRisco
+          r={r}
+          cliente={{ ...simulacaoNova().risco, ...s.risco }}
+          onCliente={(risco) => setS((x) => ({ ...x, risco }))}
+          config={configRisco}
+          lerNumero={lerNumero}
+        />
 
         {r.ok && (
           <section className="sim__card sim__memoria">

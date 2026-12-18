@@ -1168,3 +1168,14 @@ button.material__link { width: 100%; border: 0; font: inherit; text-align: left;
   .inicio-nav__acoes { margin-left: auto; }
 }
 @media (min-width: 1660px) { .inicio-nav { max-width: 1600px; } }
+
+/* Admin → Análise de risco */
+.arisco__tabela { overflow-x: auto; margin-bottom: 12px; }
+.arisco__tabela table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 620px; }
+.arisco__tabela th, .arisco__tabela td { padding: 8px 10px; border-bottom: 1px solid var(--borda); text-align: left; }
+.arisco__tabela thead th { font-size: 12px; color: var(--texto-suave); font-weight: 600; }
+.arisco__tabela tbody th { color: var(--azul); }
+.arisco__nao td { color: var(--texto-suave); }
+.arisco__campo { display: inline-flex; align-items: center; gap: 6px; }
+.arisco__campo input { width: 76px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--borda); border-radius: var(--raio-sm); font: inherit; font-size: 14px; background: var(--superficie); text-align: right; }
+.arisco__campo span { color: var(--texto-suave); font-size: 13px; }
