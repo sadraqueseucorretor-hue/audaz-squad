@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { simular } from '../src/utils/motorFinanceiro.js';
-import { analisarRisco } from '../src/utils/analiseRisco.js';
+import { analisarRisco, focoNoLinear } from '../src/utils/analiseRisco.js';
 import { comporDescontos, comporRecursos, configDoSimulador, abatimentosDoMotor } from '../src/utils/regrasProposta.js';
 import { linkDoPlano, resumoDoPlano } from '../src/utils/compartilhar.js';
 
@@ -45,4 +45,22 @@ test('linear oculto pelo admin não aparece; versão atualizada é identificada'
 
 test('link do plano usa a rota do HashRouter', () => {
   assert.equal(linkDoPlano('tok_1', { origin: 'https://audazimob.online', pathname: '/squad/' }), 'https://audazimob.online/squad/#/plano/tok_1');
+});
+
+test('escalonado oculto (padrão): resumo só com o linear; mostrado quando o plano pede', () => {
+  const oculto = resumoDoPlano({ s, r, lido, risco: focoNoLinear(risco) });
+  assert.match(oculto, /Valor da parcela \(linear\)/);
+  assert.doesNotMatch(oculto, /escalonado/i);
+  const mostrado = resumoDoPlano({ s, r, lido, risco, mostrarEscalonado: true });
+  assert.match(mostrado, /Fluxo escalonado: 1–21/);
+});
+
+test('foco no linear: situação geral é a do linear, sem alertas das faixas, indicadores iguais', () => {
+  const a = { completo: true, resumo: 'dentro', planos: { linear: 'fora', escalonado: 'dentro' }, indicadores: [1],
+    alertas: [{ tipo: 'escalonado', texto: 'x' }, { tipo: 'limite', texto: 'y' }] };
+  const f = focoNoLinear(a);
+  assert.equal(f.resumo, 'fora');
+  assert.deepEqual(f.alertas.map((x) => x.tipo), ['limite']);
+  assert.equal(f.indicadores, a.indicadores);
+  assert.equal(focoNoLinear({ ...a, completo: false, resumo: 'incompleta' }).resumo, 'incompleta');
 });

@@ -20,9 +20,9 @@ export function linkDoPlano(token, { origin, pathname } = window.location) {
 }
 
 /**
- * @param p { s, r, lido, risco (de analisarRisco), rotuloRanking, mostrarLinear, link, atualizado, versao }
+ * @param p { s, r, lido, risco (de analisarRisco), rotuloRanking, mostrarLinear, mostrarEscalonado, link, atualizado, versao }
  */
-export function resumoDoPlano({ s, r, lido, risco, rotuloRanking, mostrarLinear = true, link, atualizado = false, versao }) {
+export function resumoDoPlano({ s, r, lido, risco, rotuloRanking, mostrarLinear = true, mostrarEscalonado = !mostrarLinear, link, atualizado = false, versao }) {
   const L = [];
   const secao = (titulo) => { L.push('', `*${titulo}*`); };
   const item = (rot, val) => { if (val != null && val !== '' && val !== '—') L.push(`• ${rot}: ${val}`); };
@@ -56,7 +56,7 @@ export function resumoDoPlano({ s, r, lido, risco, rotuloRanking, mostrarLinear 
   if (r.ok) {
     item('Parcelas', `${r.quantidadeParcelas}x a partir de ${dataBR(r.datas.primeiraParcela)}`);
     if (mostrarLinear) item('Valor da parcela (linear)', brl(r.linear.parcela));
-    item('Fluxo escalonado', r.escalonado.grupos.map((g) => `${g.de}–${g.ate}: ${brl(g.valor)}`).join(' | '));
+    if (mostrarEscalonado) item('Fluxo escalonado', r.escalonado.grupos.map((g) => `${g.de}–${g.ate}: ${brl(g.valor)}`).join(' | '));
   } else {
     L.push('• Plano incompleto: confira no link.');
   }
@@ -64,7 +64,7 @@ export function resumoDoPlano({ s, r, lido, risco, rotuloRanking, mostrarLinear 
   if (risco) {
     secao('ANÁLISE DE RISCO');
     risco.indicadores.forEach((i) => item(i.rotulo, `${pct(i.valor)} (limite ${pct(i.limite)}) — ${SITUACAO[i.situacao]}`));
-    if (risco.completo) item('Fluxos', `linear ${SITUACAO[risco.planos.linear].toLowerCase()} · escalonado ${SITUACAO[risco.planos.escalonado].toLowerCase()}`);
+    if (risco.completo && mostrarEscalonado) item('Fluxos', `linear ${SITUACAO[risco.planos.linear].toLowerCase()} · escalonado ${SITUACAO[risco.planos.escalonado].toLowerCase()}`);
     item('Situação geral', RESUMO_RISCO[risco.resumo]);
     const alertas = risco.alertas.filter((a) => a.nivel !== 'info').slice(0, 5);
     if (alertas.length) {

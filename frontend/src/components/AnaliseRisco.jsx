@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
-import { SITUACAO, analisarRisco, compararHomologacao, fmtPP, fmtPct } from '../utils/analiseRisco.js';
+import { SITUACAO, analisarRisco, compararHomologacao, fmtPP, fmtPct, focoNoLinear } from '../utils/analiseRisco.js';
 
 const brl = (v) => (v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const bruto = (f) => (f == null ? '—' : `${(f * 100).toLocaleString('pt-BR', { maximumFractionDigits: 6 })}%`);
@@ -18,7 +18,7 @@ const PLANO = { dentro: 'Dentro do limite', atencao: 'Atenção', fora: 'Fora do
 // Nada aqui muda os valores da proposta.
 // Ranking, renda e parcela do financiamento vêm da seção "Dados do cliente" (cliente); aqui ficam só
 // as outras parcelas do cliente e a comparação de homologação (risco).
-export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNumero, anuais }) {
+export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNumero, anuais, escalonado = true }) {
   const [homologar, setHomologar] = useState(false);
   const dados = {
     ranking: cliente.ranking,
@@ -26,9 +26,14 @@ export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNu
     parcelaFinanciamento: cliente.parcelaFinanciamento,
     outrasParcelas: lerNumero(risco.outrasParcelas),
   };
-  const a = useMemo(() => analisarRisco(r, dados, config), [r, JSON.stringify(dados), config]); // eslint-disable-line react-hooks/exhaustive-deps
+  const a = useMemo(() => {
+    const completa = analisarRisco(r, dados, config);
+    return escalonado ? completa : focoNoLinear(completa); // escalonado oculto: avalia só o linear
+  }, [r, JSON.stringify(dados), config, escalonado]); // eslint-disable-line react-hooks/exhaustive-deps
   const p = a.politica;
-  const resumo = RESUMO[a.resumo];
+  const resumo = a.soLinear && a.resumo === 'fora'
+    ? { ...RESUMO.fora, texto: 'O fluxo linear não se enquadra nas políticas do ranking. Ajuste o plano, revise o enquadramento ou mostre o plano escalonado.' }
+    : RESUMO[a.resumo];
   const ref = risco.referencia || {};
   const alertas = [...a.alertas, ...anuais.problemas.map((texto) => ({ nivel: 'alto', tipo: 'anual', texto }))];
   const comparacao = compararHomologacao(a.indicadores, Object.fromEntries(
@@ -68,7 +73,7 @@ export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNu
         {a.completo && (
           <span className="risco__planos">
             <span className={`risco__plano risco__plano--${a.planos.linear}`}>Fluxo linear: {PLANO[a.planos.linear]}</span>
-            <span className={`risco__plano risco__plano--${a.planos.escalonado}`}>Fluxo escalonado: {PLANO[a.planos.escalonado]}</span>
+            {escalonado && <span className={`risco__plano risco__plano--${a.planos.escalonado}`}>Fluxo escalonado: {PLANO[a.planos.escalonado]}</span>}
           </span>
         )}
       </div>
@@ -78,7 +83,7 @@ export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNu
         {a.indicadores.map((i) => <CartaoIndicador key={i.chave} i={i} atencao={a.atencao} />)}
       </div>
 
-      {a.escalonado.faixas.length > 0 && (
+      {escalonado && a.escalonado.faixas.length > 0 && (
         <>
           <h3 className="risco__subtitulo">Fluxo escalonado — cada faixa</h3>
           <div className="risco__tabela">

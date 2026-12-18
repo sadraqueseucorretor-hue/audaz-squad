@@ -373,3 +373,9 @@
   .sim__plano { flex-direction: column; align-items: stretch; }
   .sim__plano > .btn { justify-content: center; }
 }
+
+/* escalonado oculto por padrão (foco no linear) */
+.sim__mostrar-esc { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border: 1px dashed var(--borda); background: var(--superficie); color: var(--azul); font: inherit; font-weight: 600; cursor: pointer; }
+.sim__mostrar-esc:hover { border-color: var(--azul); }
+.sim__esc-titulo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sim__esc-titulo .sim__link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }

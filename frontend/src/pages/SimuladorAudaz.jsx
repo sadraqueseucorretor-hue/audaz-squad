@@ -14,7 +14,7 @@ import {
 import { useDados } from '../context/DadosContext.jsx';
 import { tituloDaAba } from '../utils/tituloAba.js';
 import { simular, somarMeses } from '../utils/motorFinanceiro.js';
-import { RANKINGS, analisarRisco, politicasDoSite } from '../utils/analiseRisco.js';
+import { RANKINGS, analisarRisco, focoNoLinear, politicasDoSite } from '../utils/analiseRisco.js';
 import {
   SECOES, abatimentosDoMotor, comporDescontos, comporRecursos, configDoSimulador, dezembrosDisponiveis,
   migrarSimulacao, pendencias, podeAdicionarSinal, primeiraMensalAposSinais, rotuloSinal, sinaisDoMotor, validarAnuais,
@@ -65,6 +65,7 @@ function simulacaoNova(config) {
     // 6. parcelamento
     prazo: config.prazoPadrao, prazoPersonalizado: '', primeiroVencimento: somarMeses(dia15, 1), mesesAteEntrega: '',
     taxaPre: '0,5', taxaPos: '1,5', faixas: config.faixasPadrao,
+    verEscalonado: false, // o foco é o linear: o escalonado só aparece quando o plano precisa
     // análise de risco (módulo separado): outras parcelas e comparação de homologação
     risco: { outrasParcelas: '', referencia: {} },
   };
@@ -230,12 +231,16 @@ export default function SimuladorAudaz() {
   const bloqueios = [...lido.descontos.problemas, ...lido.anuais.problemas];
   const ok = r.ok && bloqueios.length === 0;
   const faltam = pendencias(config, s, lido);
+  // Escalonado oculto por padrão (o foco é o linear); se o admin esconder o linear, ele sempre aparece.
+  const comEscalonado = !config.mostrarLinear || Boolean(s.verEscalonado);
+  const alternarEscalonado = () => setS((x) => ({ ...x, verEscalonado: !x.verEscalonado }));
   // Mesma análise do painel de risco, para o resumo compartilhado.
   const outrasParcelas = lerNumero(s.risco?.outrasParcelas);
   const analise = useMemo(() => {
     const a = analisarRisco(r, { ranking: s.ranking, renda: lido.renda, parcelaFinanciamento: lido.parcelaFinanciamento, outrasParcelas }, configRisco);
-    return { ...a, alertas: [...a.alertas, ...lido.anuais.problemas.map((texto) => ({ nivel: 'alto', tipo: 'anual', texto }))] };
-  }, [r, s.ranking, lido, outrasParcelas, configRisco]);
+    const v = comEscalonado ? a : focoNoLinear(a);
+    return { ...v, alertas: [...v.alertas, ...lido.anuais.problemas.map((texto) => ({ nivel: 'alto', tipo: 'anual', texto }))] };
+  }, [r, s.ranking, lido, outrasParcelas, configRisco, comEscalonado]);
 
   const muda = (campo) => (e) => setS((x) => ({ ...x, [campo]: e.target.value }));
   const mudaLista = (lista, i, campo, valor) =>
@@ -306,7 +311,7 @@ export default function SimuladorAudaz() {
   }
   const textoDoPlano = (res) => resumoDoPlano({
     s, r, lido, risco: analise, rotuloRanking: configRisco.politicas[s.ranking]?.rotulo,
-    mostrarLinear: config.mostrarLinear, link: res.link, atualizado: res.versao > 1, versao: res.versao,
+    mostrarLinear: config.mostrarLinear, mostrarEscalonado: comEscalonado, link: res.link, atualizado: res.versao > 1, versao: res.versao,
   });
   function fecharCompartilhar(estado) {
     setCompartilhando(null);
@@ -655,8 +660,16 @@ export default function SimuladorAudaz() {
                   </div>
                 )}
 
+                {!comEscalonado ? (
+                  <button type="button" className="sim__card sim__mostrar-esc" onClick={alternarEscalonado}>
+                    <Icon name="eye" size={16} /> Mostrar plano escalonado
+                  </button>
+                ) : (
                 <div className={`sim__card${config.mostrarLinear ? '' : ' sim__escalonado-destaque'}`}>
-                  <h3>{config.mostrarLinear ? '' : `${nFluxos} · `}Fluxo escalonado</h3>
+                  <h3 className="sim__esc-titulo">
+                    <span>{config.mostrarLinear ? '' : `${nFluxos} · `}Fluxo escalonado</span>
+                    {config.mostrarLinear && <button type="button" className="sim__link" onClick={alternarEscalonado}><Icon name="eyeOff" size={14} /> Ocultar</button>}
+                  </h3>
                   <div className="sim__campos">
                     <Campo rotulo="Faixas"><select value={s.faixas} onChange={muda('faixas')}>{[...new Set([...config.faixas, Number(s.faixas)])].sort((a, b) => a - b).map((f) => <option key={f}>{f}</option>)}</select></Campo>
                   </div>
@@ -667,8 +680,9 @@ export default function SimuladorAudaz() {
                   </ul>
                   <p className="sim__nota">O saldo é dividido entre as faixas em pesos decrescentes ({pesosTexto(r.escalonado.grupos.length)}, em valor presente). Total {brl(r.escalonado.total)}.</p>
                 </div>
+                )}
 
-                <Resumo n={nFluxos + 1} s={s} r={r} lido={lido} config={config} configRisco={configRisco} />
+                <Resumo n={nFluxos + 1} s={s} r={r} lido={lido} config={config} configRisco={configRisco} comEscalonado={comEscalonado} />
               </>
             )}
 
@@ -691,6 +705,7 @@ export default function SimuladorAudaz() {
           config={configRisco}
           lerNumero={lerNumero}
           anuais={{ ...lido.anuais, limiteRenda: config.anuais.limiteRenda }}
+          escalonado={comEscalonado}
         />
         </fieldset>
 
@@ -734,7 +749,7 @@ export default function SimuladorAudaz() {
         ) : <><span>Faltam dados</span><small>{[...r.problemas, ...bloqueios][0]}</small></>}
       </button>
 
-      {ok && <Impressao s={s} r={r} lido={lido} config={config} />}
+      {ok && <Impressao s={s} r={r} lido={lido} config={config} comEscalonado={comEscalonado} />}
 
       {compartilhando && (
         <CompartilharPlano atualizado={compartilhando.atualizado} gerar={gerarLink} textoCom={textoDoPlano} onFechar={fecharCompartilhar} />
@@ -853,7 +868,7 @@ function DinheiroCurto({ valor, onChange, disabled, rotulo }) {
   );
 }
 
-function Resumo({ n, s, r, lido, config, configRisco }) {
+function Resumo({ n, s, r, lido, config, configRisco, comEscalonado }) {
   const linhas = [
     ['Cliente', s.cliente || '—'],
     ['Ranking', s.ranking ? configRisco.politicas[s.ranking]?.rotulo : '—'],
@@ -876,7 +891,7 @@ function Resumo({ n, s, r, lido, config, configRisco }) {
     ['Prazo', `${r.quantidadeParcelas} parcelas`],
     ['Primeira parcela', dataBR(r.datas.primeiraParcela)],
     ...(config.mostrarLinear ? [['Fluxo linear', `${r.quantidadeParcelas}× ${brl(r.linear.parcela)}`]] : []),
-    ['Fluxo escalonado', r.escalonado.grupos.map((g) => `${g.de}–${g.ate}: ${brl(g.valor)}`).join(' · ')],
+    ...(comEscalonado ? [['Fluxo escalonado', r.escalonado.grupos.map((g) => `${g.de}–${g.ate}: ${brl(g.valor)}`).join(' · ')]] : []),
   ];
   return (
     <div id="sim-resumo" className="sim__card">
@@ -911,7 +926,7 @@ function MemoriaCalculo({ r }) {
 function Comparacao({ registros, config }) {
   const linhas = registros.map((x) => {
     const dados = { ...simulacaoNova(config), ...migrarSimulacao(x.dados) };
-    return { nome: x.nome, r: simular(lerProposta(dados, config).motor) };
+    return { nome: x.nome, r: simular(lerProposta(dados, config).motor), esc: !config.mostrarLinear || Boolean(dados.verEscalonado) };
   });
   const itens = [
     ['Valor original', (r) => brl(r.composicao.valorImovel)],
@@ -920,20 +935,20 @@ function Comparacao({ registros, config }) {
     ['Anuais', (r) => brl(r.totalAnuais)],
     ['Saldo da entrada', (r) => brl(r.saldo)],
     ...(config.mostrarLinear ? [['Parcelas', (r) => (r.ok ? `${r.quantidadeParcelas}× ${brl(r.linear.parcela)}` : '—')]] : []),
-    ['Escalonado', (r) => (r.ok ? r.escalonado.grupos.map((g) => brl(g.valor)).join(' → ') : '—')],
+    ...(linhas.some((l) => l.esc) ? [['Escalonado', (r, l) => (r.ok && l.esc ? r.escalonado.grupos.map((g) => brl(g.valor)).join(' → ') : '—')]] : []),
   ];
   return (
     <div className="sim__tabela sim__comparacao">
       <table>
         <thead><tr><th />{linhas.map((l) => <th key={l.nome}>{l.nome}</th>)}</tr></thead>
-        <tbody>{itens.map(([rot, f]) => <tr key={rot}><td>{rot}</td>{linhas.map((l) => <td key={l.nome}>{f(l.r)}</td>)}</tr>)}</tbody>
+        <tbody>{itens.map(([rot, f]) => <tr key={rot}><td>{rot}</td>{linhas.map((l) => <td key={l.nome}>{f(l.r, l)}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
 }
 
 // Versão para o PDF (Gerar PDF → imprimir/salvar): só aparece na impressão.
-function Impressao({ s, r, lido, config }) {
+function Impressao({ s, r, lido, config, comEscalonado }) {
   return (
     <div className="sim-pdf">
       <header>
@@ -970,10 +985,12 @@ function Impressao({ s, r, lido, config }) {
         {config.mostrarLinear && <tr className="forte"><td>Mensais · {r.quantidadeParcelas}× a partir de {dataBR(r.datas.primeiraParcela)}</td><td>{brl(r.linear.parcela)}</td></tr>}
         {config.mostrarLinear && <tr><td>Total em mensais</td><td>{brl(r.linear.total)}</td></tr>}
       </tbody></table>
-      <h2>Fluxo escalonado</h2>
-      <table><tbody>
-        {r.escalonado.grupos.map((g) => <tr key={g.de}><td>Parcelas {g.de} a {g.ate}</td><td>{brl(g.valor)}</td></tr>)}
-      </tbody></table>
+      {comEscalonado && <>
+        <h2>Fluxo escalonado</h2>
+        <table><tbody>
+          {r.escalonado.grupos.map((g) => <tr key={g.de}><td>Parcelas {g.de} a {g.ate}</td><td>{brl(g.valor)}</td></tr>)}
+        </tbody></table>
+      </>}
       <p className="sim-pdf__nota">Mensais corrigidas: {pct(r.taxas.pre)} a.m. até a entrega ({r.linear.parcelasPre} parcelas) e {pct(r.taxas.pos)} a.m. depois ({r.linear.parcelasPos} parcelas). Simulação estimada, sujeita a análise de crédito e às condições vigentes no fechamento.</p>
     </div>
   );

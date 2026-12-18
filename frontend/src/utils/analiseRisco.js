@@ -265,6 +265,14 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
 }
 
 /** Comparação de homologação: Audaz × sistema de referência (percentuais exibidos, 2 casas). */
+/**
+ * Escalonado oculto no plano: a análise passa a olhar só o fluxo linear (situação geral = a do linear,
+ * sem os alertas das faixas do escalonado). Os indicadores não mudam.
+ */
+export function focoNoLinear(a) {
+  return { ...a, resumo: a.completo ? a.planos.linear : a.resumo, alertas: a.alertas.filter((x) => x.tipo !== 'escalonado'), soLinear: true };
+}
+
 export function compararHomologacao(indicadores, referencia) {
   return indicadores.map((i) => {
     const ref = num(referencia?.[i.chave]);
