@@ -15,6 +15,9 @@ export default function EscolherUnidade({ emp, entregaEmp, onEscolher, onFechar 
   const [erro, setErro] = useState(null);
   const [visao, setVisao] = useState('lista');
   const [busca, setBusca] = useState('');
+  const [sobre, setSobre] = useState(null); // { u, rect } da unidade sob o mouse (cartão de informações)
+  const mostrarInfo = (u) => (e) => setSobre({ u, rect: e.currentTarget.getBoundingClientRect() });
+  const esconderInfo = () => setSobre(null);
 
   useEffect(() => {
     let atual = true;
@@ -68,7 +71,7 @@ export default function EscolherUnidade({ emp, entregaEmp, onEscolher, onFechar 
           </div>
         </div>
 
-        <div className="escolher__conteudo">
+        <div className="escolher__conteudo" onScroll={esconderInfo}>
           {erro && <p className="escolher__aviso">Não foi possível carregar a disponibilidade: {erro.message || 'erro no Bora Vender'}. Preencha a unidade e o valor à mão.</p>}
           {!disp && !erro && <p className="escolher__aviso">Carregando disponibilidade…</p>}
           {disp && visao === 'lista' && (
@@ -125,10 +128,14 @@ export default function EscolherUnidade({ emp, entregaEmp, onEscolher, onFechar 
                               <button
                                 key={u.id}
                                 type="button"
-                                disabled={!pode}
+                                aria-disabled={!pode}
                                 className={`unid unid--${mirror ? 'mirror' : u.categoria_status}${!pode || !combina ? ' unid--fora' : ''}`}
-                                title={`${u.identificador} · ${u.status}${u.valor_final_kit != null ? ` · ${brl(u.valor_final_kit)}` : ''}${u.entrega ? ` · entrega ${textoEntrega(u.entrega)}` : ''}`}
-                                onClick={() => onEscolher(u)}
+                                aria-label={`${u.identificador} · ${u.status}`}
+                                onMouseEnter={mostrarInfo(u)}
+                                onMouseLeave={esconderInfo}
+                                onFocus={mostrarInfo(u)}
+                                onBlur={esconderInfo}
+                                onClick={() => pode && onEscolher(u)}
                               >
                                 {numeroCurto(u.identificador)}
                               </button>
@@ -144,6 +151,36 @@ export default function EscolherUnidade({ emp, entregaEmp, onEscolher, onFechar 
           )}
         </div>
       </div>
+      {sobre && visao === 'espelho' && <CartaoUnidade u={sobre.u} rect={sobre.rect} />}
+    </div>
+  );
+}
+
+// Cartão com os dados da unidade, ao lado do quadradinho do espelho (vira para o outro lado perto da borda).
+function CartaoUnidade({ u, rect }) {
+  const largura = 260;
+  const pode = ehEscolhivel(u);
+  const linhas = [
+    ['Bloco / andar', [u.bloco, u.andar != null ? `${u.andar}º andar` : null].filter(Boolean).join(' · ')],
+    ['Planta', u.tipo_planta],
+    ['Área', u.area_privativa != null ? `${u.area_privativa} m²` : null],
+    ['Quartos', u.num_quartos != null ? `${u.num_quartos}${u.num_suites ? ` (${u.num_suites} suíte${u.num_suites > 1 ? 's' : ''})` : ''}` : null],
+    ['Vagas', u.vagas || null],
+    ['Entrega', u.entrega ? textoEntrega(u.entrega) : null],
+    ['Avaliação do banco', u.valor_aval_bancaria != null ? brl(u.valor_aval_bancaria) : null],
+  ].filter(([, v]) => v != null && v !== '');
+  const direita = rect.right + 10 + largura < window.innerWidth;
+  const left = direita ? rect.right + 10 : Math.max(8, rect.left - 10 - largura);
+  const top = Math.max(8, Math.min(rect.top - 8, window.innerHeight - 300));
+  return (
+    <div className="cartao-unid" style={{ left, top, width: largura }} role="tooltip">
+      <header>
+        <strong>{u.identificador}</strong>
+        <span className={`escolher__selo ${u.categoria_status === 'disponivel' ? 'disp' : pode ? 'mirror' : 'outro'}`}>{u.status}</span>
+      </header>
+      <p className="cartao-unid__valor">{brl(u.valor_final_kit)}<small>valor final</small></p>
+      <dl>{linhas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <p className="cartao-unid__dica">{pode ? 'Clique para escolher esta unidade' : 'Indisponível para simulação'}</p>
     </div>
   );
 }

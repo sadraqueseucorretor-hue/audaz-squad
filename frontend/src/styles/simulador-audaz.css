@@ -137,7 +137,19 @@
 .escolher__legenda span { display: inline-flex; align-items: center; gap: 6px; }
 .escolher__legenda i.unid { width: 18px; min-width: 0; height: 18px; padding: 0; cursor: default; }
 .unid--mirror { --cor: #2f4fa8; color: #fff; background: #2f6fd6; border-color: #2f6fd6; }
-.unid:disabled { cursor: not-allowed; transform: none; }
+.unid[aria-disabled="true"] { cursor: not-allowed; transform: none; }
+/* Cartão de informações da unidade (espelho do simulador) */
+.cartao-unid { position: fixed; z-index: 70; padding: 12px 14px; border-radius: var(--raio); background: var(--superficie); color: var(--texto); box-shadow: 0 14px 40px -10px rgba(1, 17, 38, 0.45); border: 1px solid var(--borda); pointer-events: none; font-size: 13px; }
+.cartao-unid header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cartao-unid header strong { font-family: var(--fonte-titulo); font-size: 16px; color: var(--azul); }
+.cartao-unid__valor { margin: 6px 0 8px; font-family: var(--fonte-titulo); font-size: 20px; font-weight: 700; color: var(--azul); font-variant-numeric: tabular-nums; }
+.cartao-unid__valor small { display: block; font-family: inherit; font-size: 11px; font-weight: 500; color: var(--texto-suave); }
+.cartao-unid dl { display: grid; gap: 4px; margin: 0; }
+.cartao-unid dl div { display: flex; justify-content: space-between; gap: 10px; }
+.cartao-unid dt { color: var(--texto-suave); }
+.cartao-unid dd { margin: 0; font-weight: 600; text-align: right; }
+.cartao-unid__dica { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--borda); font-size: 12px; color: var(--texto-suave); }
+.escolher__selo.outro { background: #f1f2f4; color: #5b6678; }
 .escolher .unid--fora { opacity: 0.4; }
 @media (max-width: 640px) {
   .escolher { padding: 0; }
