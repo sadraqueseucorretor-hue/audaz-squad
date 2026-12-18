@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import { useDados } from '../context/DadosContext.jsx';
@@ -88,7 +88,9 @@ function gravarSalvas(lista) {
 export default function SimuladorAudaz() {
   const navigate = useNavigate();
   const { site } = useDados();
-  const [s, setS] = useState(simulacaoNova);
+  const [params] = useSearchParams();
+  // Vindo da página de um empreendimento (?emp=Nome), já preenche o empreendimento.
+  const [s, setS] = useState(() => ({ ...simulacaoNova(), empreendimento: params.get('emp') || '' }));
   const [idAtual, setIdAtual] = useState(null);
   const [salvas, setSalvas] = useState(lerSalvas);
   const [comparar, setComparar] = useState([]);

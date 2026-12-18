@@ -205,16 +205,19 @@ export default function Home() {
           </div>
           <div className="inicio-nav__acoes">
             {SITE.simuladorUrl && (
-              <Link to="/simulador" className="inicio-nav__tabela inicio-nav__simulador" aria-label="Simulador">
+              <Link to="/simulador" className="inicio-nav__tabela inicio-nav__simulador" aria-label="Simulador" title="Simulador">
                 <Icon name="calc" size={18} /> <span className="inicio-nav__rotulo">Simulador</span>
               </Link>
             )}
+            <Link to="/simulador/audaz" className="inicio-nav__tabela inicio-nav__simulador inicio-nav__destaque" aria-label="Simulador Audaz" title="Simulador Audaz">
+              <Icon name="coin" size={18} /> <span className="inicio-nav__rotulo">Simulador Audaz</span>
+            </Link>
             {SITE.iloveAudazUrl && (
-              <Link to="/ilove-audaz" className="inicio-nav__tabela inicio-nav__simulador" aria-label="iLove Audaz">
+              <Link to="/ilove-audaz" className="inicio-nav__tabela inicio-nav__simulador" aria-label="iLove Audaz" title="iLove Audaz">
                 <Icon name="heart" size={18} /> <span className="inicio-nav__rotulo">iLove Audaz</span>
               </Link>
             )}
-            <Link to="/disponibilidade" className="inicio-nav__tabela inicio-nav__simulador" aria-label="Disponibilidade">
+            <Link to="/disponibilidade" className="inicio-nav__tabela inicio-nav__simulador" aria-label="Disponibilidade" title="Disponibilidade">
               <Icon name="layers" size={18} /> <span className="inicio-nav__rotulo">Disponibilidade</span>
             </Link>
             {fontesCadastradas(SITE).length > 0 && (

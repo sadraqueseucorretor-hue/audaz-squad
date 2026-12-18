@@ -122,6 +122,10 @@ export default function Empreendimento() {
               <Icon name="calc" size={18} /> Simular proposta
             </Link>
           )}
+          {/* Simulador próprio, já com o nome deste empreendimento */}
+          <Link to={`/simulador/audaz?emp=${encodeURIComponent(emp.nome)}`} className="btn btn--ghost">
+            <Icon name="coin" size={18} /> Simulador Audaz
+          </Link>
           <ShareButton titulo={emp.nome} />
         </div>
 
