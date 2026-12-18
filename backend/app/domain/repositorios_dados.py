@@ -8,7 +8,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
-from .catalogo import ConfigSite, EmpreendimentoCatalogo
+from .catalogo import ConfigSite, EmpreendimentoCatalogo, RegistroAuditoria
 from .conta import CredencialArmazenada, UsuarioAdmin
 
 
@@ -58,6 +58,12 @@ class RepositorioConfig(ABC):
 
     @abstractmethod
     async def salvar_site(self, config: ConfigSite) -> ConfigSite: ...
+
+    @abstractmethod
+    async def registrar_auditoria(self, registro: RegistroAuditoria) -> None: ...
+
+    @abstractmethod
+    async def listar_auditoria(self, limite: int = 100) -> Sequence[RegistroAuditoria]: ...
 
 
 class RepositorioCredencialBoraVender(ABC):

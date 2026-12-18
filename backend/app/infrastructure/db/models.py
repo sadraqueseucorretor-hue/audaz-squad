@@ -49,6 +49,19 @@ class ConfigModel(Base):
     )
 
 
+class AuditoriaConfigModel(Base):
+    """Registro de cada alteração administrativa na configuração do site."""
+
+    __tablename__ = "auditoria_config"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    usuario: Mapped[str] = mapped_column(String(255), nullable=False)
+    chaves: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    antes: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    depois: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_agora, index=True)
+
+
 class CredencialBoraVenderModel(Base):
     __tablename__ = "credencial_bora_vender"
 

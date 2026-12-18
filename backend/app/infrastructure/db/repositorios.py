@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...domain.catalogo import ConfigSite, EmpreendimentoCatalogo
+from ...domain.catalogo import ConfigSite, EmpreendimentoCatalogo, RegistroAuditoria
 from ...domain.conta import CredencialArmazenada, UsuarioAdmin
 from ...domain.repositorios_dados import (
     RepositorioCatalogo,
@@ -19,6 +19,7 @@ from ...domain.repositorios_dados import (
     RepositorioUsuarios,
 )
 from .models import (
+    AuditoriaConfigModel,
     ConfigModel,
     CredencialBoraVenderModel,
     EmpreendimentoCatalogoModel,
@@ -132,6 +133,25 @@ class RepositorioConfigDB(RepositorioConfig):
         obj.dados = {**obj.dados, **config.dados}
         await self._s.flush()
         return ConfigSite(dados=dict(obj.dados))
+
+    async def registrar_auditoria(self, registro: RegistroAuditoria) -> None:
+        self._s.add(AuditoriaConfigModel(
+            usuario=registro.usuario, chaves=list(registro.chaves),
+            antes=dict(registro.antes), depois=dict(registro.depois),
+        ))
+        await self._s.flush()
+
+    async def listar_auditoria(self, limite: int = 100) -> Sequence[RegistroAuditoria]:
+        res = await self._s.execute(
+            select(AuditoriaConfigModel)
+            .order_by(AuditoriaConfigModel.criado_em.desc(), AuditoriaConfigModel.id.desc())
+            .limit(limite)
+        )
+        return [
+            RegistroAuditoria(id=m.id, usuario=m.usuario, chaves=list(m.chaves or []),
+                              antes=dict(m.antes or {}), depois=dict(m.depois or {}), criado_em=m.criado_em)
+            for m in res.scalars()
+        ]
 
 
 class RepositorioCredencialBoraVenderDB(RepositorioCredencialBoraVender):

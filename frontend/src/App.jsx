@@ -17,6 +17,7 @@ const AdminMarca = lazy(() => import('./pages/admin/AdminMarca.jsx'));
 const AdminTabela = lazy(() => import('./pages/admin/AdminTabela.jsx'));
 const AdminDisponibilidade = lazy(() => import('./pages/admin/AdminDisponibilidade.jsx'));
 const AdminAnaliseRisco = lazy(() => import('./pages/admin/AdminAnaliseRisco.jsx'));
+const AdminSimulador = lazy(() => import('./pages/admin/AdminSimulador.jsx'));
 const AdminIntegracao = lazy(() => import('./pages/admin/AdminIntegracao.jsx'));
 const AdminUsuarios = lazy(() => import('./pages/admin/AdminUsuarios.jsx'));
 
@@ -49,6 +50,7 @@ export default function App() {
             <Route path="tabela" element={<AdminTabela />} />
             <Route path="disponibilidade" element={<AdminDisponibilidade />} />
             <Route path="analise-risco" element={<AdminAnaliseRisco />} />
+            <Route path="simulador" element={<AdminSimulador />} />
             <Route path="usuarios" element={<AdminUsuarios />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

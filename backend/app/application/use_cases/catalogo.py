@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from ...domain.catalogo import ConfigSite, EmpreendimentoCatalogo
+from ...domain.catalogo import ConfigSite, EmpreendimentoCatalogo, RegistroAuditoria
 from ...domain.exceptions import EmpreendimentoNaoEncontrado
 from ...domain.repositorios_dados import RepositorioCatalogo, RepositorioConfig
 
@@ -73,5 +73,22 @@ class SalvarConfigSite:
     def __init__(self, repositorio: RepositorioConfig) -> None:
         self._r = repositorio
 
-    async def executar(self, dados: dict[str, Any]) -> ConfigSite:
-        return await self._r.salvar_site(ConfigSite(dados=dados))
+    async def executar(self, dados: dict[str, Any], usuario: str | None = None) -> ConfigSite:
+        atual = (await self._r.obter_site()).dados
+        # Só registra as chaves que de fato mudaram (merge raso: chave a chave).
+        chaves = sorted(k for k, v in dados.items() if atual.get(k) != v)
+        salvo = await self._r.salvar_site(ConfigSite(dados=dados))
+        if chaves and usuario:
+            await self._r.registrar_auditoria(RegistroAuditoria(
+                usuario=usuario, chaves=chaves,
+                antes={k: atual.get(k) for k in chaves}, depois={k: dados[k] for k in chaves},
+            ))
+        return salvo
+
+
+class ListarAuditoriaConfig:
+    def __init__(self, repositorio: RepositorioConfig) -> None:
+        self._r = repositorio
+
+    async def executar(self, limite: int = 100) -> Sequence[RegistroAuditoria]:
+        return await self._r.listar_auditoria(limite)

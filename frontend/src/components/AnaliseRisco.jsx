@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import Icon from './Icon.jsx';
-import { RANKINGS, SITUACAO, analisarRisco, compararHomologacao, fmtPP, fmtPct } from '../utils/analiseRisco.js';
+import { SITUACAO, analisarRisco, compararHomologacao, fmtPP, fmtPct } from '../utils/analiseRisco.js';
 
 const brl = (v) => (v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const bruto = (f) => (f == null ? '—' : `${(f * 100).toLocaleString('pt-BR', { maximumFractionDigits: 6 })}%`);
@@ -16,20 +16,21 @@ const PLANO = { dentro: 'Dentro do limite', atencao: 'Atenção', fora: 'Fora do
 
 // Painel ANÁLISE DE RISCO DO CLIENTE: só lê o resultado do motor financeiro (r) e os dados do cliente.
 // Nada aqui muda os valores da proposta.
-export default function AnaliseRisco({ r, cliente, onCliente, config, lerNumero }) {
+// Ranking, renda e parcela do financiamento vêm da seção "Dados do cliente" (cliente); aqui ficam só
+// as outras parcelas do cliente e a comparação de homologação (risco).
+export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNumero, anuais }) {
   const [homologar, setHomologar] = useState(false);
   const dados = {
     ranking: cliente.ranking,
-    renda: cliente.renda.trim() ? lerNumero(cliente.renda) : null,
-    parcelaFinanciamento: cliente.parcelaFinanciamento.trim() ? lerNumero(cliente.parcelaFinanciamento) : null,
-    outrasParcelas: lerNumero(cliente.outrasParcelas),
+    renda: cliente.renda,
+    parcelaFinanciamento: cliente.parcelaFinanciamento,
+    outrasParcelas: lerNumero(risco.outrasParcelas),
   };
   const a = useMemo(() => analisarRisco(r, dados, config), [r, JSON.stringify(dados), config]); // eslint-disable-line react-hooks/exhaustive-deps
-  const muda = (campo) => (e) => onCliente({ ...cliente, [campo]: e.target.value });
   const p = a.politica;
   const resumo = RESUMO[a.resumo];
-  const temFinanciamento = r.composicao?.itens?.some((x) => /financiamento/i.test(x.rotulo));
-  const ref = cliente.referencia || {};
+  const ref = risco.referencia || {};
+  const alertas = [...a.alertas, ...anuais.problemas.map((texto) => ({ nivel: 'alto', tipo: 'anual', texto }))];
   const comparacao = compararHomologacao(a.indicadores, Object.fromEntries(
     Object.entries(ref).map(([k, v]) => [k, String(v).trim() ? lerNumero(v) : null]),
   ));
@@ -41,22 +42,16 @@ export default function AnaliseRisco({ r, cliente, onCliente, config, lerNumero 
         <p>Avalia a proposta calculada acima pelas políticas do ranking. Não altera nenhum valor da simulação.</p>
       </header>
 
-      <div className="sim__campos risco__campos">
-        <label className="campo">
-          <span>Ranking do cliente</span>
-          <select value={cliente.ranking} onChange={muda('ranking')}>
-            <option value="">Escolha…</option>
-            {RANKINGS.map((k) => <option key={k} value={k}>{config.politicas[k].rotulo}</option>)}
-          </select>
-        </label>
-        <Valor rotulo="Renda bruta mensal" valor={cliente.renda} onChange={muda('renda')} lerNumero={lerNumero} />
-        <Valor
-          rotulo={temFinanciamento ? 'Parcela do financiamento bancário' : 'Parcela do financiamento (se houver)'}
-          valor={cliente.parcelaFinanciamento} onChange={muda('parcelaFinanciamento')} lerNumero={lerNumero}
-        />
-        <Valor rotulo="Outras parcelas mensais do cliente" valor={cliente.outrasParcelas} onChange={muda('outrasParcelas')} lerNumero={lerNumero} />
+      <div className="risco__dados">
+        <dl>
+          <div><dt>Ranking</dt><dd>{cliente.ranking ? config.politicas[cliente.ranking]?.rotulo : '—'}</dd></div>
+          <div><dt>Renda bruta</dt><dd>{brl(cliente.renda)}</dd></div>
+          <div><dt>Parcela do financiamento</dt><dd>{brl(cliente.parcelaFinanciamento)}</dd></div>
+        </dl>
+        <a href="#secao-cliente" className="risco__editar">Editar em Dados do cliente</a>
+        <Valor rotulo="Outras parcelas mensais do cliente" valor={risco.outrasParcelas} onChange={(e) => onRisco({ ...risco, outrasParcelas: e.target.value })} lerNumero={lerNumero} />
       </div>
-      <p className="sim__ajuda">O ranking vem da análise do cliente na Direcional (o sistema não tem esse dado). A parcela do financiamento é a da simulação do banco.</p>
+      <p className="sim__ajuda">Ranking comercial não é aprovação bancária: ele só define as políticas usadas nesta análise.</p>
 
       {p && (
         <p className="risco__politica">
@@ -113,12 +108,35 @@ export default function AnaliseRisco({ r, cliente, onCliente, config, lerNumero 
         </>
       )}
 
+      {anuais.linhas.length > 0 && (
+        <>
+          <h3 className="risco__subtitulo">Anuais — limite de {Math.round(anuais.limiteRenda * 100)}% da renda por anual</h3>
+          <div className="risco__tabela">
+            <table>
+              <thead><tr><th>Anual</th><th className="num">Valor</th><th className="num">Limite</th><th className="num">Ainda pode usar</th><th>Situação</th></tr></thead>
+              <tbody>
+                {anuais.linhas.map((l) => (
+                  <tr key={l.i} className={`risco__faixa--${l.erros.length ? 'fora' : 'dentro'}`}>
+                    <td>{l.rotulo}</td>
+                    <td className="num">{brl(l.valor)}</td>
+                    <td className="num">{brl(l.limite)}</td>
+                    <td className="num">{l.restante != null ? brl(l.restante) : '—'}</td>
+                    <td><span className="risco__selo">{l.erros.length ? 'FORA DA REGRA' : 'DENTRO DO LIMITE'}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="sim__nota">Regra própria dos anuais (não é o comprometimento mensal nem a política do ranking).</p>
+        </>
+      )}
+
       <h3 className="risco__subtitulo">Riscos identificados</h3>
-      {a.alertas.length === 0 ? (
+      {alertas.length === 0 ? (
         <p className="sim__nota">Nenhum risco identificado nas políticas do ranking.</p>
       ) : (
         <ul className="risco__alertas">
-          {a.alertas.map((x) => <li key={x.texto} className={`risco__alerta--${x.nivel}`}>{x.texto}</li>)}
+          {alertas.map((x) => <li key={x.texto} className={`risco__alerta--${x.nivel}`}>{x.texto}</li>)}
         </ul>
       )}
 
@@ -139,7 +157,7 @@ export default function AnaliseRisco({ r, cliente, onCliente, config, lerNumero 
                       <label className="risco__ref">
                         <input
                           inputMode="decimal" placeholder="0,00" value={ref[c.chave] || ''} aria-label={`${c.rotulo} no sistema de referência`}
-                          onChange={(e) => onCliente({ ...cliente, referencia: { ...ref, [c.chave]: e.target.value } })}
+                          onChange={(e) => onRisco({ ...risco, referencia: { ...ref, [c.chave]: e.target.value } })}
                         />%
                       </label>
                     </td>

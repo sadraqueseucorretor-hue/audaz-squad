@@ -43,3 +43,16 @@ class ConfigSite:
     """Configurações gerais do site (doc `config/site` no Firestore)."""
 
     dados: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class RegistroAuditoria:
+    """Uma alteração na configuração do site: quem, quando e o que mudou
+    (valor antes/depois de cada chave de primeiro nível alterada)."""
+
+    usuario: str
+    chaves: list[str]
+    antes: dict[str, Any]
+    depois: dict[str, Any]
+    criado_em: datetime | None = None
+    id: int | None = None

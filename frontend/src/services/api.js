@@ -79,6 +79,7 @@ export const excluirEmpreendimento = (slug) => del(`/catalogo/empreendimentos/${
 export const reordenarCatalogo = (slugs) => put('/catalogo/ordem', { slugs });
 export const obterConfigSite = () => get('/catalogo/config/site');
 export const salvarConfigSite = (dados) => put('/catalogo/config/site', dados);
+export const auditoriaConfig = (limite = 100) => get(`/catalogo/config/auditoria?limite=${limite}`, true);
 
 // ---- integração Bora Vender (token guardado no servidor) ----
 export const salvarTokenBoraVender = (token) => put('/integracao/bora-vender/token', { token });

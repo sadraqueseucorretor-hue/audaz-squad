@@ -16,7 +16,7 @@
 .sim__grade { display: grid; gap: 16px; align-items: start; }
 @media (min-width: 980px) {
   .sim__grade { grid-template-columns: minmax(0, 1fr) 380px; }
-  .sim__resultado { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; }
+  .sim__resultado { position: sticky; top: 118px; max-height: calc(100vh - 134px); overflow-y: auto; }
 }
 .sim__form, .sim__resultado { display: grid; gap: 16px; min-width: 0; }
 
@@ -178,6 +178,78 @@
 
 /* PDF: só a versão para impressão */
 .sim-pdf { display: none; }
+/* ---------- Reestruturação: navegação, seções e regras da proposta ---------- */
+.sim__passos { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+.sim__passos::-webkit-scrollbar { display: none; }
+.sim__passos a { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 12.5px; text-decoration: none; white-space: nowrap; }
+.sim__passos a:hover { background: rgba(255, 255, 255, 0.2); }
+.sim__passos b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 50%; background: #fff; color: var(--azul); font-size: 11px; }
+.sim__bloco, #sim-resultado, #sim-resumo, #risco-titulo { scroll-margin-top: 130px; }
+.sim__campos--2 { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.sim__bloco > .campo { margin-top: 12px; }
+.sim__bloco textarea { resize: vertical; min-height: 64px; }
+.sim__pendentes, .sim__aviso { display: flex; gap: 8px; align-items: flex-start; padding: 10px 14px; border-radius: var(--raio-sm); background: #eef3fb; border: 1px solid #c9d8ef; color: var(--azul); font-size: 13px; }
+.sim__aviso { margin-top: 12px; background: #fff7e0; border-color: #f0d58a; color: #6b5200; }
+.sim__link { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; cursor: pointer; }
+.sim__somente-leitura { background: var(--gelo) !important; color: var(--texto-suave) !important; }
+.sim__erros { margin-top: 10px; padding: 8px 12px 8px 28px; border-radius: var(--raio-sm); background: #fdecee; color: #a3132b; font-size: 13px; }
+
+.sim-faixa { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px; padding: 12px 14px; border-radius: var(--raio-sm); background: var(--gelo); }
+.sim-faixa > div { display: grid; gap: 2px; flex: 1 1 140px; }
+.sim-faixa span { font-size: 12.5px; color: var(--texto-suave); }
+.sim-faixa strong { font-family: var(--fonte-titulo); font-size: 17px; color: var(--texto); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-faixa .forte strong { font-size: 21px; color: var(--azul); }
+.sim-faixa .neg { color: var(--vinho) !important; }
+
+.sim-desc { display: grid; gap: 8px; margin-top: 14px; }
+.sim-desc__linha { display: grid; grid-template-columns: minmax(160px, 1.1fr) minmax(170px, 1fr) minmax(140px, 1fr); gap: 6px 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--borda); border-radius: var(--raio-sm); }
+.sim-desc__linha.off { background: #fafafa; }
+.sim-desc__linha.off .sim-desc__nome span { color: var(--texto-suave); }
+.sim-desc__nome { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--azul); cursor: pointer; }
+.sim-desc__nome input { width: 18px; height: 18px; accent-color: var(--azul); flex-shrink: 0; }
+.sim-desc__nome small { font-weight: 400; color: var(--texto-suave); }
+.sim-desc__valor { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sim-desc__modo { display: inline-flex; border: 1px solid var(--borda); border-radius: var(--raio-sm); overflow: hidden; flex-shrink: 0; }
+.sim-desc__modo button { border: 0; background: var(--superficie); padding: 0 9px; height: 38px; font: inherit; font-size: 13px; font-weight: 600; color: var(--texto-suave); cursor: pointer; }
+.sim-desc__modo button[aria-pressed='true'] { background: var(--azul); color: #fff; }
+.sim-desc__rs { flex: 1; min-width: 0; }
+.sim-desc__rs input, .sim-desc__pct input, .sim-desc__descricao { width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--borda); border-radius: var(--raio-sm); font: inherit; font-size: 14px; background: var(--superficie); }
+.sim-desc__rs input { padding-left: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.sim-desc__pct { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 14px; min-width: 0; }
+.sim-desc__pct input { width: 80px; flex-shrink: 0; text-align: right; }
+.sim-desc__pct span { color: var(--texto-suave); font-size: 13px; white-space: nowrap; }
+.sim-desc__limite { grid-column: 1 / -1; color: var(--texto-suave); font-size: 12px; }
+@media (max-width: 720px) { .sim-desc__linha { grid-template-columns: 1fr; } }
+
+.sim-memoria { margin-top: 12px; font-size: 13px; }
+.sim-memoria summary { cursor: pointer; font-weight: 600; color: var(--azul); }
+.sim-memoria table { width: 100%; margin-top: 8px; border-collapse: collapse; }
+.sim-memoria td { padding: 5px 8px; border-bottom: 1px solid var(--borda); }
+.sim-memoria td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sim-memoria .forte td { font-weight: 700; color: var(--azul); }
+
+.sim-anuais { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--borda); }
+.sim-anuais h3 { display: flex; align-items: center; gap: 6px; margin: 0 !important; }
+.sim-anuais__linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; }
+.sim-anuais__info { grid-column: 1 / -1; color: var(--texto-suave); font-size: 12.5px; margin-top: -4px; }
+.sim-anuais__info.erro { color: #a3132b; font-weight: 600; }
+.sim__total--triplo { display: grid; grid-template-columns: repeat(3, 1fr); }
+.sim__total--triplo > div { display: grid; gap: 2px; }
+.sim__total--triplo .neg { color: var(--vinho); }
+@media (max-width: 520px) { .sim__total--triplo { grid-template-columns: 1fr; } }
+
+.sim__resumo hr { border: 0; border-top: 1px dashed var(--borda); margin: 4px 0; }
+.sim__resumo dd { text-align: right; white-space: normal !important; }
+.sim__escalonado-destaque { border: 2px solid var(--azul); }
+
+.risco__dados { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; }
+.risco__dados dl { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.risco__dados dl div { display: grid; gap: 2px; }
+.risco__dados dt { font-size: 12px; color: var(--texto-suave); }
+.risco__dados dd { font-weight: 700; color: var(--azul); }
+.risco__editar { font-size: 13px; font-weight: 600; color: var(--azul); align-self: center; }
+.risco__dados .sim__dinheiro { flex: 0 1 240px; }
+
 /* ---------- Análise de risco do cliente (módulo separado do cálculo) ---------- */
 .risco { margin-top: 16px; display: grid; gap: 14px; border-top: 4px solid var(--azul); }
 .risco__topo h2 { display: flex; align-items: center; gap: 8px; font-family: var(--fonte-titulo); font-size: 18px; color: var(--azul); text-transform: uppercase; letter-spacing: 0.03em; }

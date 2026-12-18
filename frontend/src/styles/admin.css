@@ -1181,3 +1181,27 @@ button.material__link { width: 100%; border: 0; font: inherit; text-align: left;
 .arisco__campo span { color: var(--texto-suave); font-size: 13px; }
 .arisco__opcao { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
 .arisco__opcao small { color: var(--texto-suave); }
+
+/* Admin → Simulador */
+.asim__tabela { overflow-x: auto; margin-bottom: 12px; }
+.asim__tabela table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 680px; }
+.asim__tabela th, .asim__tabela td { padding: 6px 8px; border-bottom: 1px solid var(--borda); text-align: left; vertical-align: middle; }
+.asim__tabela thead th { font-size: 12px; color: var(--texto-suave); font-weight: 600; }
+.asim__tabela tr.off td { opacity: 0.55; }
+.asim__tabela input:not([type='checkbox']), .asim__tabela select, .asim__linha input:not([type='checkbox']) { width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--borda); border-radius: var(--raio-sm); font: inherit; font-size: 14px; background: var(--superficie); }
+.asim__tabela input[type='checkbox'], .asim__check input { width: 18px; height: 18px; accent-color: var(--azul); }
+.asim__num { width: 90px !important; text-align: right; }
+.asim__tipo { font-size: 13px; font-weight: 600; color: var(--azul); background: var(--gelo); padding: 3px 8px; border-radius: 999px; }
+.asim__excluir { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--borda); border-radius: var(--raio-sm); background: var(--superficie); color: var(--vinho); cursor: pointer; }
+.asim__setas { display: inline-flex; gap: 2px; }
+.asim__setas button { width: 26px; height: 26px; border: 1px solid var(--borda); border-radius: 6px; background: var(--superficie); color: var(--azul); font-size: 10px; cursor: pointer; }
+.asim__grade { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-bottom: 10px; }
+.asim__check { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 4px 0; }
+.asim__checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px; margin-bottom: 12px; }
+.asim__curto { max-width: 240px; }
+.asim__sub { color: var(--azul); margin: 8px 0; }
+.asim__linha { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; gap: 10px; align-items: center; margin-bottom: 8px; }
+.asim__ordem { padding-left: 22px; display: grid; gap: 6px; margin-bottom: 10px; }
+.asim__ordem li { padding: 6px 10px; border-radius: var(--raio-sm); background: var(--gelo); }
+.asim__ordem li { display: list-item; }
+.asim__ordem li > span:first-child { display: inline-block; min-width: 220px; }

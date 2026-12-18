@@ -86,7 +86,12 @@ export function simular(p) {
   const sinais = (p.sinais || [])
     .map((s, i) => ({ rotulo: s.rotulo || (i === 0 ? 'Sinal no ato' : `Sinal ${i}`), valor: centavos(s.valor), data: s.data || '' }));
   const totalSinais = centavos(soma(sinais.map((s) => s.valor)));
-  const saldo = centavos(comp.entrada - totalSinais);
+  // Anuais (balões de dezembro): pagamentos à parte, abatidos pelo valor nominal do saldo a parcelar.
+  const anuais = (p.anuais || [])
+    .map((a, i) => ({ rotulo: a.rotulo || `Anual ${i + 1}`, valor: centavos(a.valor), data: a.data || '' }))
+    .filter((a) => a.valor > 0);
+  const totalAnuais = centavos(soma(anuais.map((a) => a.valor)));
+  const saldo = centavos(comp.entrada - totalSinais - totalAnuais);
   const n = Math.max(0, Math.floor(Number(p.quantidadeParcelas) || 0));
   const taxas = { pre: Number(p.taxas?.pre) || 0, pos: Number(p.taxas?.pos) || 0 };
 
@@ -112,10 +117,21 @@ export function simular(p) {
   if (pv && ultimoSinal && comparar(pv, ultimoSinal) <= 0) problemas.push('A 1ª parcela precisa vencer depois do último sinal.');
   if (pv && ref && indiceMes(pv) < indiceMes(ref)) problemas.push('A 1ª parcela não pode vencer antes do mês da simulação.');
   if (ref && datasSinais.some((d) => indiceMes(d) < indiceMes(ref))) problemas.push('Os sinais não podem vencer antes do mês da simulação.');
+  if (totalAnuais > 0 && centavos(totalSinais + totalAnuais) > comp.entrada) problemas.push('Sinais e anuais somados passam do valor da entrada.');
+  anuais.forEach((a) => {
+    const d = lerData(a.data);
+    if (!d) return problemas.push(`${a.rotulo}: informe uma data válida.`);
+    if (d.mes !== 12) problemas.push(`${a.rotulo}: o anual vence somente em dezembro.`);
+    if (ref && indiceMes(d) < indiceMes(ref)) problemas.push(`${a.rotulo}: não pode vencer antes do mês da simulação.`);
+    // trava da entrega: mês da entrega = mês da simulação + meses até a entrega − 1
+    if (ref && Number.isInteger(mesesAteEntrega) && indiceMes(d) > indiceMes(ref) + mesesAteEntrega - 1) {
+      problemas.push(`${a.rotulo}: não pode vencer depois da entrega do empreendimento.`);
+    }
+  });
 
-  const base = { composicao: comp, sinais, totalSinais, saldo, quantidadeParcelas: n, taxas, problemas };
+  const base = { composicao: comp, sinais, totalSinais, anuais, totalAnuais, saldo, quantidadeParcelas: n, taxas, problemas };
   if (problemas.length || saldo <= 0) {
-    if (!problemas.length && saldo <= 0) problemas.push('Não há saldo para parcelar (os sinais quitam a entrada).');
+    if (!problemas.length && saldo <= 0) problemas.push(`Não há saldo para parcelar (os sinais${totalAnuais ? ' e anuais' : ''} quitam a entrada).`);
     return { ...base, ok: false };
   }
 
@@ -192,8 +208,9 @@ export function simular(p) {
       totalParcelasLinear: totalParcelas,
       // Total da operação: tudo o que é pago (financiamento, subsídio, FGTS, recursos próprios, sinais e
       // parcelas). Descontos (abatimentos marcados com desconto: true) não são pagamento.
-      totalGeralLinear: centavos(totalSinais + totalParcelas + soma(comp.itens.filter((x) => !x.desconto).map((x) => x.valor))),
-      pagoPeloClienteLinear: centavos(totalSinais + totalParcelas),
+      totalAnuais,
+      totalGeralLinear: centavos(totalSinais + totalAnuais + totalParcelas + soma(comp.itens.filter((x) => !x.desconto).map((x) => x.valor))),
+      pagoPeloClienteLinear: centavos(totalSinais + totalAnuais + totalParcelas),
     },
     cronograma,
   };

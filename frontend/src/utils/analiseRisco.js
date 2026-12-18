@@ -122,7 +122,9 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
   const proSoluto = temProposta ? financeiro.saldo : null;
   const parcelaConstrutora = temProposta ? financeiro.linear.parcela : null;
   const prazo = temProposta ? financeiro.quantidadeParcelas : null;
-  const temFinanciamento = itens.some((x) => /financiamento/i.test(x.rotulo) && x.valor > 0);
+  // pelo tipo do recurso (renomear no admin não muda a regra); sem tipo, pelo nome (simulações antigas)
+  const ehFinanciamento = (x) => (x.tipo ? x.tipo === 'financiamento' : /financiamento/i.test(x.rotulo));
+  const temFinanciamento = itens.some((x) => ehFinanciamento(x) && x.valor > 0);
 
   // ---- dados insuficientes ----
   if (!temProposta) alertas.push({ nivel: 'info', tipo: 'dados', texto: 'Complete a simulação financeira para analisar a proposta.' });

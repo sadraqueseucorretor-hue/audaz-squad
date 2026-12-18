@@ -83,3 +83,25 @@ def test_token_bora_vender_salvar_e_status():
 def test_token_status_exige_login():
     with TestClient(app) as c:
         assert c.get("/api/v1/integracao/bora-vender/token/status").status_code == 401
+
+
+def test_config_auditoria_registra_usuario_data_e_chaves():
+    with TestClient(app) as c:
+        # ler o histórico exige login
+        assert c.get("/api/v1/catalogo/config/auditoria").status_code == 401
+        h = _logar(c)
+        sim = {"descontos": [{"id": "tabela", "nome": "Desconto de tabela"}], "mostrarLinear": True}
+        c.put("/api/v1/catalogo/config/site", json={"simulador": sim}, headers=h)
+        # salvar de novo o mesmo valor não gera registro
+        c.put("/api/v1/catalogo/config/site", json={"simulador": sim}, headers=h)
+        sim2 = {**sim, "mostrarLinear": False}
+        c.put("/api/v1/catalogo/config/site", json={"simulador": sim2, "marca": "AUDAZ"}, headers=h)
+        log = c.get("/api/v1/catalogo/config/auditoria", headers=h).json()
+        do_sim = [r for r in log if "simulador" in r["chaves"]]
+        assert len(do_sim) == 2
+        ultimo = do_sim[0]
+        assert ultimo["usuario"] == ADMIN["email"]
+        assert ultimo["criado_em"]
+        assert ultimo["antes"]["simulador"]["mostrarLinear"] is True
+        assert ultimo["depois"]["simulador"]["mostrarLinear"] is False
+        assert c.get("/api/v1/catalogo/config/site").json()["simulador"]["mostrarLinear"] is False

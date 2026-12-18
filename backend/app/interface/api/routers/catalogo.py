@@ -11,6 +11,7 @@ from fastapi import APIRouter, Body
 
 from ..deps import (
     ExcluirCatalogoDep,
+    ListarAuditoriaDep,
     ListarCatalogoDep,
     ObterCatalogoDep,
     ObterConfigDep,
@@ -78,4 +79,16 @@ async def salvar_config(
     caso_de_uso: SalvarConfigDep,
     dados: dict[str, Any] = Body(...),
 ) -> dict[str, Any]:
-    return (await caso_de_uso.executar(dados)).dados
+    return (await caso_de_uso.executar(dados, usuario=usuario.email)).dados
+
+
+@router.get("/config/auditoria", summary="Histórico de alterações da configuração (admin)")
+async def auditoria_config(
+    usuario: UsuarioAtualDep, caso_de_uso: ListarAuditoriaDep, limite: int = 100
+) -> list[dict[str, Any]]:
+    registros = await caso_de_uso.executar(max(1, min(limite, 500)))
+    return [
+        {"id": r.id, "usuario": r.usuario, "chaves": r.chaves, "antes": r.antes, "depois": r.depois,
+         "criado_em": r.criado_em.isoformat() if r.criado_em else None}
+        for r in registros
+    ]

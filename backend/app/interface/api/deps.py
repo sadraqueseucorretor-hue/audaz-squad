@@ -20,6 +20,7 @@ from ...application.use_cases.catalogo import (
     ObterDoCatalogo,
     ReordenarCatalogo,
     SalvarConfigSite,
+    ListarAuditoriaConfig,
     SalvarNoCatalogo,
 )
 from ...application.use_cases.credencial_bora_vender import (
@@ -224,6 +225,10 @@ def get_salvar_config(sessao: SessionDep) -> SalvarConfigSite:
     return SalvarConfigSite(RepositorioConfigDB(sessao))
 
 
+def get_listar_auditoria(sessao: SessionDep) -> ListarAuditoriaConfig:
+    return ListarAuditoriaConfig(RepositorioConfigDB(sessao))
+
+
 # Aliases Annotated para os routers.
 AutenticarDep = Annotated[AutenticarUsuario, Depends(get_autenticar)]
 ListarUsuariosDep = Annotated[ListarUsuarios, Depends(get_listar_usuarios)]
@@ -241,3 +246,4 @@ ExcluirCatalogoDep = Annotated[ExcluirDoCatalogo, Depends(get_excluir_catalogo)]
 ReordenarCatalogoDep = Annotated[ReordenarCatalogo, Depends(get_reordenar_catalogo)]
 ObterConfigDep = Annotated[ObterConfigSite, Depends(get_obter_config)]
 SalvarConfigDep = Annotated[SalvarConfigSite, Depends(get_salvar_config)]
+ListarAuditoriaDep = Annotated[ListarAuditoriaConfig, Depends(get_listar_auditoria)]

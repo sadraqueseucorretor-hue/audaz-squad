@@ -78,3 +78,26 @@ test('validações', () => {
   assert.match(txt, /antes do mês da simulação/);
   assert.match(txt, /quantos meses é a entrega/);
 });
+
+test('anuais: abatem do saldo, só em dezembro e até a entrega; sem anuais nada muda', () => {
+  const cenario = (anuais, meses = 19) => base({ valorImovel: 40000, sinais: [{ valor: 500, data: '2026-12-17' }],
+    dataSimulacao: '2026-12-17', primeiroVencimento: '2027-01-15', mesesAteEntrega: meses, anuais });
+  const sem = cenario([]);
+  const com = cenario([{ valor: 1050, data: '2027-12-15' }]);
+  assert.equal(sem.saldo, 39500);
+  assert.equal(com.saldo, 38450); // 39.500 − 1.050
+  assert.equal(com.totalAnuais, 1050);
+  assert.ok(com.ok);
+  assert.ok(com.linear.parcela < sem.linear.parcela);
+  assert.equal(com.quantidadeParcelas, 84); // o prazo não muda
+  assert.equal(com.resumo.pagoPeloClienteLinear, Math.round((500 + 1050 + com.linear.total) * 100) / 100);
+  // só dezembro
+  assert.ok(cenario([{ valor: 100, data: '2027-11-15' }]).problemas.some((p) => /dezembro/.test(p)));
+  // entrega em jun/2027 (7 meses a partir de dez/2026): dez/2027 é depois da entrega
+  assert.ok(cenario([{ valor: 100, data: '2027-12-15' }], 7).problemas.some((p) => /depois da entrega/.test(p)));
+  // entrega em jun/2028 (19 meses): dez/2027 pode, dez/2028 não
+  assert.ok(cenario([{ valor: 100, data: '2027-12-15' }], 19).ok);
+  assert.ok(cenario([{ valor: 100, data: '2028-12-15' }], 19).problemas.some((p) => /depois da entrega/.test(p)));
+  // sinais + anuais não passam da entrada
+  assert.ok(cenario([{ valor: 39600, data: '2027-12-15' }]).problemas.some((p) => /passam do valor da entrada/.test(p)));
+});
