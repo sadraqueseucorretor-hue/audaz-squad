@@ -6,15 +6,16 @@ import BuscaEmpreendimento from '../components/BuscaEmpreendimento.jsx';
 import EscolherUnidade from '../components/EscolherUnidade.jsx';
 import AnaliseRisco from '../components/AnaliseRisco.jsx';
 import PoliticasRanking from '../components/PoliticasRanking.jsx';
-import RiscoResumo from '../components/RiscoResumo.jsx';
+import PainelResumo from '../components/PainelResumo.jsx';
 import CompartilharPlano from '../components/CompartilharPlano.jsx';
 import { abrirPlano, compartilharPlano, listarEmpreendimentosBV } from '../services/api.js';
 import { linkDoPlano, resumoDoPlano } from '../utils/compartilhar.js';
 import { sinalNecessario } from '../utils/sinalNecessario.js';
 import {
-  acharPorNome, empreendimentosVisiveis, entregaDoEmpreendimento, mesesAteEntrega, textoEntrega,
+  acharPorNome, catalogoDoBoraVender, empreendimentosVisiveis, entregaDoEmpreendimento, mesesAteEntrega, textoEntrega,
 } from '../utils/disponibilidade.js';
 import { useDados } from '../context/DadosContext.jsx';
+import { fotosDo } from '../utils/empreendimentos.js';
 import { tituloDaAba } from '../utils/tituloAba.js';
 import { simular, somarMeses } from '../utils/motorFinanceiro.js';
 import { analisarRisco, focoNoLinear, politicasDoSite } from '../utils/analiseRisco.js';
@@ -45,8 +46,6 @@ export function lerNumero(texto) {
 const lerOuNulo = (t) => (String(t ?? '').trim() ? lerNumero(t) : null);
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const mesAno = (iso) => (iso ? `${MESES[Number(iso.slice(5, 7)) - 1]}/${iso.slice(0, 4)}` : '—');
-/** 4 faixas → "40% · 30% · 20% · 10%" */
-const pesosTexto = (f) => Array.from({ length: f }, (_, k) => `${Math.round(((f - k) * 1000) / (f * (f + 1) / 2)) / 10}%`.replace('.', ',')).join(' · ');
 const hojeISO = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no fuso local
 
 function simulacaoNova(config) {
@@ -136,6 +135,7 @@ export default function SimuladorAudaz() {
   const [comparar, setComparar] = useState([]);
   const [verMemoria, setVerMemoria] = useState(false);
   const [verRisco, setVerRisco] = useState(false); // análise de risco completa (recolhida)
+  const [passoAtivo, setPassoAtivo] = useState('cliente'); // etapa em vista (destaque no topo)
   const [aviso, setAviso] = useState('');
   // Plano compartilhado por link (/plano/:token): abre só para ver; EDITAR PLANO libera o formulário.
   const { token } = useParams();
@@ -171,6 +171,17 @@ export default function SimuladorAudaz() {
       }));
     return () => { vivo = false; };
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Etapa em vista: a seção do formulário mais perto do topo.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const obs = new IntersectionObserver((itens) => {
+      const vis = itens.filter((i) => i.isIntersecting).sort((x, y) => x.boundingClientRect.top - y.boundingClientRect.top)[0];
+      if (vis) setPassoAtivo(vis.target.id.replace('secao-', ''));
+    }, { rootMargin: '-120px 0px -55% 0px' });
+    document.querySelectorAll('.sim__form .sim__bloco[id^="secao-"]').forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, [plano?.token, config.ordemSecoes.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Planos compartilhados têm dados do cliente: fora dos buscadores.
   useEffect(() => {
@@ -228,6 +239,12 @@ export default function SimuladorAudaz() {
     setAviso(typeof u.valor_final_kit === 'number' ? '' : 'Essa unidade não tem valor no Bora Vender: confira o valor original.');
   }
   const empEscolhido = empreendimentos.find((e) => String(e.id) === s.empreendimentoId);
+  // Foto do empreendimento para o resumo: vem do catálogo do Audaz (mesmo nome do Bora Vender).
+  const fotoDoEmpreendimento = useMemo(() => {
+    if (!s.empreendimento) return null;
+    const c = catalogoDoBoraVender({ nome: s.empreendimento }, catalogo || []);
+    return c ? (c.banner || fotosDo(c)[0] || null) : null;
+  }, [s.empreendimento, catalogo]);
 
   const lido = useMemo(() => lerProposta(s, config), [s, config]);
   const r = useMemo(() => simular(lido.motor), [lido]);
@@ -616,10 +633,8 @@ export default function SimuladorAudaz() {
           <button type="button" className="visor__botao" onClick={() => window.print()} disabled={!ok || faltam.length > 0} title={faltam.length ? `Falta: ${faltam.join(', ')}` : undefined}><Icon name="download" size={17} /> <span className="sim__rotulo">Gerar PDF</span></button>
         </div>
         <nav className="container sim__passos" aria-label="Seções do simulador">
-          {ordem.map((k, i) => <a key={k} href={`#secao-${k}`}><b>{i + 1}</b> {SECOES[k]}</a>)}
-          <a href="#sim-resultado"><b>{nFluxos}</b> Fluxos</a>
-          <a href="#sim-resumo"><b>{nFluxos + 1}</b> Resumo</a>
-          <a href="#sim-risco"><b><Icon name="alert" size={12} /></b> Risco</a>
+          {ordem.map((k, i) => <a key={k} href={`#secao-${k}`} className={passoAtivo === k ? 'ativo' : undefined}><b>{i + 1}</b> {SECOES[k]}</a>)}
+          <a href="#sim-resultado"><b>{nFluxos}</b> Resumo</a>
         </nav>
       </header>
 
@@ -646,65 +661,20 @@ export default function SimuladorAudaz() {
           </div>
 
           <aside id="sim-resultado" className="sim__resultado" aria-live="polite">
-            {!ok ? (
-              <div className="sim__card sim__pendencias">
-                <h3>Para calcular, falta:</h3>
-                <ul>{[...r.problemas, ...bloqueios].map((p) => <li key={p}>{p}</li>)}</ul>
-              </div>
-            ) : (
-              <>
-                {config.mostrarLinear && (
-                  <div className="sim__card sim__destaque">
-                    <span>{nFluxos} · Fluxo linear</span>
-                    <strong>{r.quantidadeParcelas}× {brl(r.linear.parcela)}</strong>
-                    <small>a partir de {dataBR(r.datas.primeiraParcela)}</small>
-                    <dl>
-                      <div><dt>Saldo da entrada</dt><dd>{brl(r.saldo)}</dd></div>
-                      <div><dt>Sem correção (referência)</dt><dd>{brl(r.linear.semCorrecao)}</dd></div>
-                      <div><dt>Total do fluxo</dt><dd>{brl(r.linear.total)}</dd></div>
-                      <div><dt>Correção aplicada</dt><dd>{brl(r.linear.correcao)}</dd></div>
-                    </dl>
-                    {Math.abs(r.linear.diferencaArredondamento) > 0 && (
-                      <p className="sim__nota">Arredondar a parcela em centavos muda o valor presente em {brl(r.linear.diferencaArredondamento)}.</p>
-                    )}
-                  </div>
-                )}
-
-                {!comEscalonado ? (
-                  <button type="button" className="sim__card sim__mostrar-esc" onClick={alternarEscalonado}>
-                    <Icon name="eye" size={16} /> Mostrar plano escalonado
-                  </button>
-                ) : (
-                <div className={`sim__card${config.mostrarLinear ? '' : ' sim__escalonado-destaque'}`}>
-                  <h3 className="sim__esc-titulo">
-                    <span>{config.mostrarLinear ? '' : `${nFluxos} · `}Fluxo escalonado</span>
-                    {config.mostrarLinear && <button type="button" className="sim__link" onClick={alternarEscalonado}><Icon name="eyeOff" size={14} /> Ocultar</button>}
-                  </h3>
-                  <div className="sim__campos">
-                    <Campo rotulo="Faixas"><select value={s.faixas} onChange={muda('faixas')}>{[...new Set([...config.faixas, Number(s.faixas)])].sort((a, b) => a - b).map((f) => <option key={f}>{f}</option>)}</select></Campo>
-                  </div>
-                  <ul className="sim__faixas">
-                    {r.escalonado.grupos.map((g) => (
-                      <li key={g.de}><span>Parcelas {g.de}–{g.ate}</span><b>{brl(g.valor)}</b></li>
-                    ))}
-                  </ul>
-                  <p className="sim__nota">O saldo é dividido entre as faixas em pesos decrescentes ({pesosTexto(r.escalonado.grupos.length)}, em valor presente). Total {brl(r.escalonado.total)}.</p>
-                </div>
-                )}
-
-                <RiscoResumo
-                  a={analise}
-                  rotuloRanking={configRisco.politicas[s.ranking]?.rotulo}
-                  comEscalonado={comEscalonado}
-                  sugestao={sugestaoSinal}
-                  rotuloAto={rotuloSinal(config, 0)}
-                  onUsarSinal={usarSinal}
-                  onDetalhes={() => { setVerRisco(true); setTimeout(() => document.getElementById('risco-titulo')?.scrollIntoView({ behavior: 'smooth' }), 50); }}
-                />
-
-                <Resumo n={nFluxos + 1} s={s} r={r} lido={lido} config={config} configRisco={configRisco} comEscalonado={comEscalonado} />
-              </>
-            )}
+            <PainelResumo
+              s={s} r={r} lido={lido} ok={ok} problemas={[...r.problemas, ...bloqueios]} config={config}
+              rotuloRanking={configRisco.politicas[s.ranking]?.rotulo}
+              foto={fotoDoEmpreendimento}
+              entregaTexto={entregaTexto}
+              analise={analise}
+              comEscalonado={comEscalonado}
+              onAlternarEscalonado={alternarEscalonado}
+              onFaixas={muda('faixas')}
+              sugestao={sugestaoSinal}
+              rotuloAto={rotuloSinal(config, 0)}
+              onUsarSinal={usarSinal}
+              onDetalhes={() => { setVerRisco(true); setTimeout(() => document.getElementById('risco-titulo')?.scrollIntoView({ behavior: 'smooth' }), 50); }}
+            />
 
             <div className="sim__card sim__salvar">
               <Campo rotulo="Nome da simulação"><input value={s.nome} onChange={muda('nome')} placeholder="ex.: Maria · BL-03 401" /></Campo>
@@ -890,41 +860,6 @@ function DinheiroCurto({ valor, onChange, disabled, rotulo }) {
         />
       </div>
     </span>
-  );
-}
-
-function Resumo({ n, s, r, lido, config, configRisco, comEscalonado }) {
-  const linhas = [
-    ['Cliente', s.cliente || '—'],
-    ['Ranking', s.ranking ? configRisco.politicas[s.ranking]?.rotulo : '—'],
-    ['Empreendimento', s.empreendimento || '—'],
-    ['Unidade', [s.unidade, s.bloco && `bloco ${s.bloco}`].filter(Boolean).join(' · ') || '—'],
-    ['Data de entrega', s.entregaData ? textoEntrega(s.entregaData) : '—'],
-    null,
-    ['Valor original', brl(lido.valorOriginal)],
-    ['Total de descontos', `− ${brl(lido.descontos.total)}`],
-    ['Valor final da unidade', brl(lido.descontos.valorFinal), 'forte'],
-    ['Financiamento', `− ${brl(lido.recursos.financiamento)}`],
-    ['Subsídios', `− ${brl(lido.recursos.subsidios)}`],
-    ['FGTS', `− ${brl(lido.recursos.fgts)}`],
-    ...(lido.recursos.outros ? [['Outros recursos', `− ${brl(lido.recursos.outros)}`]] : []),
-    ['Entrada total', brl(r.composicao.entrada), 'forte'],
-    ['Total de sinais', brl(r.totalSinais)],
-    ['Total de anuais', brl(r.totalAnuais)],
-    ['Saldo restante da entrada', brl(r.saldo), 'forte'],
-    null,
-    ['Prazo', `${r.quantidadeParcelas} parcelas`],
-    ['Primeira parcela', dataBR(r.datas.primeiraParcela)],
-    ...(config.mostrarLinear ? [['Fluxo linear', `${r.quantidadeParcelas}× ${brl(r.linear.parcela)}`]] : []),
-    ...(comEscalonado ? [['Fluxo escalonado', r.escalonado.grupos.map((g) => `${g.de}–${g.ate}: ${brl(g.valor)}`).join(' · ')]] : []),
-  ];
-  return (
-    <div id="sim-resumo" className="sim__card">
-      <h3>{n} · Resumo da proposta</h3>
-      <dl className="sim__resumo">
-        {linhas.map((l, i) => (l ? <div key={l[0]} className={l[2] || ''}><dt>{l[0]}</dt><dd>{l[1]}</dd></div> : <hr key={`hr${i}`} />))}
-      </dl>
-    </div>
   );
 }
 
