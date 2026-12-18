@@ -10,6 +10,7 @@ import RiscoResumo from '../components/RiscoResumo.jsx';
 import CompartilharPlano from '../components/CompartilharPlano.jsx';
 import { abrirPlano, compartilharPlano, listarEmpreendimentosBV } from '../services/api.js';
 import { linkDoPlano, resumoDoPlano } from '../utils/compartilhar.js';
+import { sinalNecessario } from '../utils/sinalNecessario.js';
 import {
   acharPorNome, empreendimentosVisiveis, entregaDoEmpreendimento, mesesAteEntrega, textoEntrega,
 } from '../utils/disponibilidade.js';
@@ -244,6 +245,11 @@ export default function SimuladorAudaz() {
     const v = comEscalonado ? a : focoNoLinear(a);
     return { ...v, alertas: [...v.alertas, ...lido.anuais.problemas.map((texto) => ({ nivel: 'alto', tipo: 'anual', texto }))] };
   }, [r, s.ranking, lido, outrasParcelas, configRisco, comEscalonado]);
+  // Fora da política: quanto de sinal a mais (no ato) faria entrar — mesmo motor e mesma análise.
+  const sugestaoSinal = useMemo(() => (ok && analise.resumo === 'fora'
+    ? sinalNecessario(lido.motor, { ranking: s.ranking, renda: lido.renda, parcelaFinanciamento: lido.parcelaFinanciamento, outrasParcelas }, configRisco, { soLinear: !comEscalonado })
+    : null), [ok, analise.resumo, lido, s.ranking, outrasParcelas, configRisco, comEscalonado]);
+  const usarSinal = (valor) => mudaSinal(0, 'valor', valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
   const muda = (campo) => (e) => setS((x) => ({ ...x, [campo]: e.target.value }));
   const mudaLista = (lista, i, campo, valor) =>
@@ -690,6 +696,9 @@ export default function SimuladorAudaz() {
                   a={analise}
                   rotuloRanking={configRisco.politicas[s.ranking]?.rotulo}
                   comEscalonado={comEscalonado}
+                  sugestao={sugestaoSinal}
+                  rotuloAto={rotuloSinal(config, 0)}
+                  onUsarSinal={usarSinal}
                   onDetalhes={() => { setVerRisco(true); setTimeout(() => document.getElementById('risco-titulo')?.scrollIntoView({ behavior: 'smooth' }), 50); }}
                 />
 

@@ -8,9 +8,10 @@ const GERAL = {
   fora: 'Fora da política',
   incompleta: 'Faltam dados',
 };
+const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const curto = { proSoluto: 'Pró-soluto', total: 'Comprometimento total', construtora: 'Construtora' };
 
-export default function RiscoResumo({ a, rotuloRanking, comEscalonado, onDetalhes }) {
+export default function RiscoResumo({ a, rotuloRanking, comEscalonado, sugestao, rotuloAto, onUsarSinal, onDetalhes }) {
   const alertas = a.alertas.filter((x) => x.nivel === 'alto').slice(0, 3);
   const faltam = a.alertas.filter((x) => x.nivel === 'info');
   return (
@@ -40,6 +41,16 @@ export default function RiscoResumo({ a, rotuloRanking, comEscalonado, onDetalhe
         <ul className="rres__faltam">{faltam.map((x) => <li key={x.texto}>{x.texto}</li>)}</ul>
       )}
       {alertas.length > 0 && <ul className="rres__alertas">{alertas.map((x) => <li key={x.texto}>{x.texto}</li>)}</ul>}
+      {sugestao && (sugestao.motivo ? (
+        <p className="rres__sinal rres__sinal--nao">{sugestao.motivo}</p>
+      ) : (
+        <div className="rres__sinal">
+          <span>Para entrar na política</span>
+          <strong>+ {brl(sugestao.adicional)} de sinal</strong>
+          <small>{rotuloAto} passaria para {brl(sugestao.atoNovo)} · parcela {brl(sugestao.parcela)}</small>
+          <button type="button" className="btn btn--ghost" onClick={() => onUsarSinal(sugestao.atoNovo)}>Usar este sinal</button>
+        </div>
+      ))}
       <button type="button" className="sim__link rres__mais" onClick={onDetalhes}><Icon name="list" size={14} /> Detalhes e memória do risco</button>
     </div>
   );

@@ -422,3 +422,9 @@
 .rres__alertas { background: #fdecee; color: #a3132b; }
 .rres__faltam { background: var(--gelo); color: var(--texto-suave); }
 .rres__mais { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 12px; color: var(--azul); }
+.rres__sinal { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--azul); border-radius: var(--raio-sm); background: #eef3fb; color: var(--azul); }
+.rres__sinal span { font-size: 12px; font-weight: 600; }
+.rres__sinal strong { font-family: var(--fonte-titulo); font-size: 17px; }
+.rres__sinal small { font-size: 12px; color: var(--texto-suave); }
+.rres__sinal .btn { justify-self: start; margin-top: 6px; min-height: 32px; padding: 0 12px; font-size: 13px; }
+.rres__sinal--nao { margin: 0; border-color: #f2b1ba; background: #fdecee; color: #a3132b; font-size: 12px; }
