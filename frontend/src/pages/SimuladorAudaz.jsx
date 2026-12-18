@@ -911,7 +911,7 @@ function Impressao({ s, painel }) {
         <b>AUDAZ<span>SQUAD</span></b>
       </header>
       <PainelResumo {...painel} impressao />
-      <p className="sim-pdf__nota">Parcelas com correção de obra. Simulação estimada, sujeita a análise de crédito e às condições vigentes no fechamento. A análise de viabilidade não é aprovação de crédito.</p>
+      <p className="sim-pdf__nota">Parcelas já corrigidas. Simulação estimada, sujeita a análise de crédito e às condições vigentes no fechamento. A análise de viabilidade não é aprovação de crédito.</p>
     </div>
   );
 }

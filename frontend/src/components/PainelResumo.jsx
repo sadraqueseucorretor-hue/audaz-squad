@@ -136,24 +136,22 @@ export default function PainelResumo({
                   <div className="pres__parcela">
                     <div className="pres__parcela-topo">
                       <span>Parcela da entrada</span>
-                      <strong>{brl(r.linear.parcela)}</strong>
+                      <strong>{brl(semCorrecao ? r.linear.semCorrecao : r.linear.parcela)}</strong>
                       <b>{r.quantidadeParcelas} parcelas mensais</b>
-                      <small>(com correção de obra)</small>
+                      <small>{semCorrecao ? '(parcela sem correção)' : '(parcelas já corrigidas)'}</small>
                     </div>
                     <div className="pres__parcela-datas">
                       <Icon name="calendar" size={20} />
-                      <p>1ª parcela: <b>{dataBR(r.datas.primeiraParcela)}</b><br />Última parcela: <b>{dataBR(r.datas.ultimaParcela)}</b></p>
+                      <p>1ª parcela: <b>{dataBR(r.datas.primeiraParcela)}</b></p>
                     </div>
-                    <p className="pres__parcela-nota"><Icon name="info" size={15} /> Valor já com a correção de obra.</p>
                     {!impressao && <label className="pres__toggle">
-                      <input type="checkbox" checked={semCorrecao} onChange={(e) => setSemCorrecao(e.target.checked)} /> Ver valor sem correção
+                      <input type="checkbox" checked={semCorrecao} onChange={(e) => setSemCorrecao(e.target.checked)} /> Ver parcela sem correção
                     </label>}
-                    {semCorrecao && <p className="pres__sem">Sem correção: <b>{brl(r.linear.semCorrecao)}</b></p>}
                   </div>
                 ) : (
                   <div className="pres__parcela pres__parcela-datas">
                     <Icon name="calendar" size={20} />
-                    <p>{r.quantidadeParcelas} parcelas mensais<br />1ª parcela: <b>{dataBR(r.datas.primeiraParcela)}</b><br />Última parcela: <b>{dataBR(r.datas.ultimaParcela)}</b></p>
+                    <p>{r.quantidadeParcelas} parcelas mensais<br />1ª parcela: <b>{dataBR(r.datas.primeiraParcela)}</b></p>
                   </div>
                 )}
               </div>

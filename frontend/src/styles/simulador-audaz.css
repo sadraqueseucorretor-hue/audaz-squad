@@ -603,7 +603,7 @@
 .pres__parcela-datas p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--texto); }
 .pres__parcela-datas b { color: var(--azul); }
 .pres__parcela-nota { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 14px; border-top: 1px solid var(--borda); font-size: 12px; color: var(--texto-suave); }
-.pres__parcela .pres__toggle, .pres__parcela .pres__sem { padding: 0 14px 10px; margin: 0; }
+.pres__parcela .pres__toggle { margin: 0; padding: 10px 14px; border-top: 1px solid var(--borda); font-size: 13px; }
 .pres__totais { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 12px 14px; border-radius: var(--raio-sm); background: #eef3fb; }
 .pres__totais > div { display: flex; align-items: center; gap: 12px; color: var(--azul); }
 .pres__totais > div + div { padding-left: 12px; border-left: 1px solid #c9d8ef; }
