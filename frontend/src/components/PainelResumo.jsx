@@ -8,7 +8,10 @@ import { fmtPct } from '../utils/analiseRisco.js';
 
 const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
-const ICONE_RECURSO = { financiamento: 'building', subsidio: 'heart', fgts: 'layers', outro: 'coin' };
+const ICONE_RECURSO = { financiamento: 'bank', subsidio: 'heart', fgts: 'layers', outro: 'coin' };
+const COR_RECURSO = { financiamento: '#022859', subsidio: '#1f9d55', fgts: '#3b82c4', outro: '#8d97a6' };
+const pctDe = (parte, todo) => (todo > 0 ? `${((parte / todo) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—');
+const somar = (xs) => Math.round(xs.reduce((t, x) => t + (Number(x.valor) || 0), 0) * 100) / 100;
 const INDICADOR = { proSoluto: 'Pró-soluto', total: 'Comprometimento total da renda', construtora: 'Parcela da construtora na renda' };
 
 export default function PainelResumo({
@@ -19,13 +22,16 @@ export default function PainelResumo({
   const recursos = lido.recursos.linhas.filter((l) => l.valor);
   const sinais = r.sinais.filter((x) => x.valor);
   const a = analise;
+  const valorFinal = lido.descontos.valorFinal;
+  const totalSinais = somar(sinais);
+  const totalAnuais = somar(r.anuais);
 
   return (
     <section className={`pres${impressao ? ' pres--pdf' : ''}`} aria-labelledby={impressao ? undefined : 'pres-titulo'}>
       <header className="pres__topo">
         <Icon name="building" size={26} />
         <div>
-          <h2 id={impressao ? undefined : 'pres-titulo'}>Resumo da proposta</h2>
+          <h2 id={impressao ? undefined : 'pres-titulo'}>Resumo da Proposta</h2>
           <p>Entenda, de forma simples, como ficou o plano.</p>
         </div>
         {rotuloRanking && <span className={`pres__ranking pres__ranking--${s.ranking}`}>Ranking: {rotuloRanking}</span>}
@@ -40,59 +46,123 @@ export default function PainelResumo({
               {s.unidade && <li><Icon name="key" size={14} /> {s.unidade}</li>}
               {s.tipologia && <li><Icon name="grid" size={14} /> {s.tipologia}</li>}
               {s.area && <li><Icon name="layers" size={14} /> {s.area} m²</li>}
-              {entregaTexto && <li><Icon name="calendar" size={14} /> Entrega {entregaTexto}</li>}
+              {entregaTexto && <li className="pres__entrega"><Icon name="calendar" size={14} /> Entrega: {entregaTexto}</li>}
             </ul>
           </div>
         </div>
 
         <ol className="pres__passos">
-          <Passo n={1} titulo="Valor do imóvel" sub="preço de tabela" valor={brl(lido.valorOriginal)} />
-          <Passo n={2} titulo="Descontos comerciais" sub="bônus e condições especiais" valor={lido.descontos.total ? `− ${brl(lido.descontos.total)}` : brl(0)} classe="pres__passo--desc" />
-          <Passo n={3} titulo="Valor final do imóvel" sub="após os descontos" valor={brl(lido.descontos.valorFinal)} classe="pres__passo--final" />
+          <Passo n={1} titulo="Valor do imóvel" sub="Preço de tabela" valor={brl(lido.valorOriginal)} />
+          <Passo n={2} titulo="Descontos comerciais" sub="Bônus e condições especiais" valor={lido.descontos.total ? `− ${brl(lido.descontos.total)}` : brl(0)} classe="pres__passo--desc" />
+          <Passo n={3} titulo="Valor final do imóvel" sub="Após os descontos" valor={brl(lido.descontos.valorFinal)} classe="pres__passo--final" />
           <li className="pres__passo pres__passo--recursos">
             <span className="pres__n">4</span>
             <div className="pres__rec">
-              <b>Recursos que abatem o valor do imóvel</b>
+              <b>Recursos que compõem o pagamento</b>
+              <small>Fontes que serão usadas para quitar o valor do imóvel.</small>
               {recursos.length ? (
-                <ul>
-                  {recursos.map((l) => (
-                    <li key={l.id}><Icon name={ICONE_RECURSO[l.tipo] || 'coin'} size={15} /> <span>{l.rotulo}</span> <em>{brl(l.valor)}</em></li>
-                  ))}
-                </ul>
+                <>
+                  <div className="pres__rec-grade">
+                    <ul>
+                      {recursos.map((l) => (
+                        <li key={l.id}>
+                          <span className="pres__rec-ico" style={{ color: COR_RECURSO[l.tipo] || COR_RECURSO.outro }}><Icon name={ICONE_RECURSO[l.tipo] || 'coin'} size={18} /></span>
+                          <span>{l.rotulo}<small>{pctDe(l.valor, valorFinal)} do valor final</small></span>
+                          <em>{brl(l.valor)}</em>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="pres__total">
+                      <small>Total de recursos</small>
+                      <strong>{brl(lido.recursos.total)}</strong>
+                      <em>cobrem {pctDe(lido.recursos.total, valorFinal)} do valor final</em>
+                    </div>
+                  </div>
+                  {valorFinal > 0 && (
+                    <div className="pres__barra" aria-hidden="true">
+                      {recursos.map((l) => <span key={l.id} style={{ flexGrow: Math.max(l.valor, 0), background: COR_RECURSO[l.tipo] || COR_RECURSO.outro }} />)}
+                      {r.composicao.entrada > 0 && <span className="pres__barra-entrada" style={{ flexGrow: r.composicao.entrada }} />}
+                    </div>
+                  )}
+                  {valorFinal > 0 && r.composicao.entrada > 0 && (
+                    <p className="pres__barra-leg"><i /> Recursos <i className="pres__barra-leg--entrada" /> Entrada (5): {pctDe(r.composicao.entrada, valorFinal)}</p>
+                  )}
+                </>
               ) : <small>Nenhum recurso informado.</small>}
             </div>
-            <div className="pres__total"><small>Total de recursos</small><strong>{brl(lido.recursos.total)}</strong></div>
           </li>
-          <Passo n={5} titulo="Sua entrada" sub="valor final (3) − recursos (4) · pago à construtora" valor={brl(r.composicao.entrada)} classe="pres__passo--entrada" />
+          <li className="pres__passo pres__passo--entrada">
+            <span className="pres__n">5</span>
+            <div><b>Sua entrada <span>(valor a pagar à construtora)</span></b><small>Diferença entre o valor final do imóvel e os recursos (4).</small></div>
+            <strong>{brl(r.composicao.entrada)}</strong>
+          </li>
         </ol>
 
         <div className="pres__parc">
-          <h3><Icon name="calendar" size={18} /> Como a construtora parcelou sua entrada</h3>
+          <div className="pres__parc-tit">
+            <Icon name="calendar" size={22} />
+            <div>
+              <h3>Plano de pagamento da sua entrada</h3>
+              <p>A entrada de <b>{brl(r.composicao.entrada)}</b> será paga em etapas, conforme abaixo:</p>
+            </div>
+          </div>
           {!ok ? (
             <ul className="pres__pend">{problemas.map((p) => <li key={p}>{p}</li>)}</ul>
           ) : (
-            <div className="pres__parc-grade">
-              <dl className="pres__lista">
-                <div><dt>Sua entrada</dt><dd>{brl(r.composicao.entrada)}</dd></div>
-                {sinais.map((x) => <div key={x.rotulo}><dt>{x.rotulo} <small>{dataBR(x.data)}</small></dt><dd>− {brl(x.valor)}</dd></div>)}
-                {r.anuais.map((x) => <div key={x.data}><dt>Anual <small>{dataBR(x.data)}</small></dt><dd>− {brl(x.valor)}</dd></div>)}
-                <div className="pres__lista-forte"><dt>Saldo a parcelar <small>entrada − sinais{r.anuais.length ? ' − anuais' : ''}</small></dt><dd>{brl(r.saldo)}</dd></div>
-                <div><dt>Prazo</dt><dd>{r.quantidadeParcelas} parcelas mensais</dd></div>
-                <div><dt>1ª parcela</dt><dd>{dataBR(r.datas.primeiraParcela)}</dd></div>
-                <div><dt>Última parcela</dt><dd>{dataBR(r.datas.ultimaParcela)}</dd></div>
-              </dl>
-              {config.mostrarLinear && (
-                <div className="pres__parcela">
-                  <span>Parcela mensal <small>(com correção)</small></span>
-                  <strong>{brl(r.linear.parcela)}</strong>
-                  <em>Valor já com a correção de obra.</em>
-                  {!impressao && <label className="pres__toggle">
-                    <input type="checkbox" checked={semCorrecao} onChange={(e) => setSemCorrecao(e.target.checked)} /> Ver valor sem correção
-                  </label>}
-                  {semCorrecao && <p className="pres__sem">Sem correção: <b>{brl(r.linear.semCorrecao)}</b></p>}
-                </div>
-              )}
-            </div>
+            <>
+              <div className="pres__parc-grade">
+                <ol className="pres__linha">
+                  {sinais.map((x, i) => (
+                    <li key={x.rotulo} className={i === 0 ? 'pres__etapa pres__etapa--ato' : 'pres__etapa'}>
+                      <span className="pres__marco">{i === 0 && <Icon name="check" size={11} strokeWidth={3} />}</span>
+                      <div><b>{x.rotulo}</b><small>{dataBR(x.data)}</small></div>
+                      <strong>{brl(x.valor)}</strong>
+                    </li>
+                  ))}
+                  {r.anuais.map((x) => (
+                    <li key={x.data} className="pres__etapa">
+                      <span className="pres__marco" />
+                      <div><b>Anual</b><small>{dataBR(x.data)}</small></div>
+                      <strong>{brl(x.valor)}</strong>
+                    </li>
+                  ))}
+                  <li className="pres__etapa pres__etapa--saldo">
+                    <span className="pres__marco" />
+                    <div><b>Saldo da entrada</b><small>A parcelar em {r.quantidadeParcelas}x</small></div>
+                    <strong>{brl(r.saldo)}</strong>
+                  </li>
+                </ol>
+                {config.mostrarLinear ? (
+                  <div className="pres__parcela">
+                    <div className="pres__parcela-topo">
+                      <span>Parcela da entrada</span>
+                      <strong>{brl(r.linear.parcela)}</strong>
+                      <b>{r.quantidadeParcelas} parcelas mensais</b>
+                      <small>(com correção de obra)</small>
+                    </div>
+                    <div className="pres__parcela-datas">
+                      <Icon name="calendar" size={20} />
+                      <p>1ª parcela: <b>{dataBR(r.datas.primeiraParcela)}</b><br />Última parcela: <b>{dataBR(r.datas.ultimaParcela)}</b></p>
+                    </div>
+                    <p className="pres__parcela-nota"><Icon name="info" size={15} /> Valor já com a correção de obra.</p>
+                    {!impressao && <label className="pres__toggle">
+                      <input type="checkbox" checked={semCorrecao} onChange={(e) => setSemCorrecao(e.target.checked)} /> Ver valor sem correção
+                    </label>}
+                    {semCorrecao && <p className="pres__sem">Sem correção: <b>{brl(r.linear.semCorrecao)}</b></p>}
+                  </div>
+                ) : (
+                  <div className="pres__parcela pres__parcela-datas">
+                    <Icon name="calendar" size={20} />
+                    <p>{r.quantidadeParcelas} parcelas mensais<br />1ª parcela: <b>{dataBR(r.datas.primeiraParcela)}</b><br />Última parcela: <b>{dataBR(r.datas.ultimaParcela)}</b></p>
+                  </div>
+                )}
+              </div>
+              <div className="pres__totais">
+                <div><Icon name="coin" size={26} /><span>Total da entrada<strong className="pres__pilula">{brl(r.composicao.entrada)}</strong></span></div>
+                <div><Icon name="doc" size={26} /><span>Total pago nos sinais<strong>{brl(totalSinais)}</strong></span></div>
+                {totalAnuais > 0 && <div><Icon name="calendar" size={26} /><span>Total nas anuais<strong>{brl(totalAnuais)}</strong></span></div>}
+              </div>
+            </>
           )}
           {ok && (comEscalonado ? (
             <div className="pres__esc">
