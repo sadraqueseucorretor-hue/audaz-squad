@@ -138,8 +138,9 @@ export function textoEntrega(texto) {
 export const ehEscolhivel = (u) => u?.categoria_status === 'disponivel' || normalizar(u?.status || '') === 'mirror';
 
 /**
- * Meses entre o mês da simulação e o mês da entrega (simulação em dez/2026, entrega em ago/2027 → 8).
- * Aceita "2027-08-31", "31/08/2027", "ago/2027"… Entrega já passada → 0. Sem data legível → null.
+ * Meses até a entrega como a Direcional conta: do mês da simulação ao mês da entrega, contando o mês atual
+ * (simulação em dez/2026, entrega em jun/2027 → dez, jan, fev, mar, abr, mai, jun = 7).
+ * Aceita "2027-06-30", "30/06/2027", "jun/2027"… Entrega já passada → 0. Sem data legível → null.
  */
 export function mesesAteEntrega(entrega, dataSimulacao) {
   const iso = /^(\d{4})-(\d{2})/.exec(String(entrega || ''));
@@ -153,5 +154,6 @@ export function mesesAteEntrega(entrega, dataSimulacao) {
   }
   const sim = /^(\d{4})-(\d{2})/.exec(String(dataSimulacao || ''));
   if (!sim) return null;
-  return Math.max(0, (ano * 12 + mes) - (Number(sim[1]) * 12 + Number(sim[2])));
+  const diferenca = (ano * 12 + mes) - (Number(sim[1]) * 12 + Number(sim[2]));
+  return diferenca < 0 ? 0 : diferenca + 1;
 }

@@ -260,7 +260,7 @@ export default function SimuladorAudaz() {
                 <p className="sim__entrega">
                   <Icon name="key" size={15} /> Entrega {textoEntrega(s.entregaData)}
                   {s.unidadeId ? ' (da unidade)' : ' (do empreendimento)'}
-                  {mesesAteEntrega(s.entregaData, s.dataSimulacao) != null && ` · ${mesesAteEntrega(s.entregaData, s.dataSimulacao)} meses a partir da simulação`}
+                  {mesesAteEntrega(s.entregaData, s.dataSimulacao) != null && ` · ${mesesAteEntrega(s.entregaData, s.dataSimulacao)} meses até a entrega, contando o mês atual`}
                 </p>
               )}
             </Bloco>

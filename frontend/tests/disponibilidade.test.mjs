@@ -64,9 +64,11 @@ test('simulador: unidades escolhíveis e meses até a entrega', async () => {
   assert.ok(ehEscolhivel({ categoria_status: 'outro', status: 'Mirror' }));
   assert.ok(!ehEscolhivel({ categoria_status: 'vendida', status: 'Vendida' }));
   assert.ok(!ehEscolhivel({ categoria_status: 'outro', status: 'Fora de venda' }));
-  assert.equal(mesesAteEntrega('2027-08-31', '2026-12-17'), 8);
-  assert.equal(mesesAteEntrega('31/05/2029', '2026-12-17'), 29);
-  assert.equal(mesesAteEntrega('jun/2027', '2026-12-17'), 6);
+  // Conta o mês atual, como a Direcional: dez/2026 → jun/2027 = 7 (Viva Vida Maracanaú)
+  assert.equal(mesesAteEntrega('jun/2027', '2026-12-18'), 7);
+  assert.equal(mesesAteEntrega('2027-08-31', '2026-12-17'), 9);
+  assert.equal(mesesAteEntrega('31/05/2029', '2026-12-17'), 30);
+  assert.equal(mesesAteEntrega('2026-12-31', '2026-12-17'), 1);
   assert.equal(mesesAteEntrega('13/10/2017', '2026-12-17'), 0);
   assert.equal(mesesAteEntrega('2028', '2026-12-17'), null);
   assert.equal(mesesAteEntrega('', '2026-12-17'), null);
