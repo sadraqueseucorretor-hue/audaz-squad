@@ -1,14 +1,17 @@
 // Motor financeiro do Simulador Audaz — ÚNICO lugar com as fórmulas (a tela só exibe).
 //
 // Ideia central (valor presente em duas fases, como a planilha de referência):
-//   • Cada mês, contado a partir da DATA DE REFERÊNCIA, tem uma taxa: pré-chaves até o mês da
-//     entrega (inclusive) e pós-chaves depois dele.
+//   • Os meses são contados a partir do MÊS DA SIMULAÇÃO, que já é o mês 1 (o vencimento em abril,
+//     numa simulação feita em dezembro, está no mês 5).
+//   • Mês m tem taxa pré-chaves enquanto m < meses até a entrega; depois, pós-chaves.
 //   • O fator acumulado do mês m é D(m) = Π (1 + taxa do mês j), j = 1..m.
 //   • As parcelas caem nas competências reais dos vencimentos (mês da data), não na quantidade de sinais.
 //   • A parcela linear P é a que faz o valor presente do fluxo igualar o saldo da entrada:
 //         saldo = Σ P / D(m_k)   →   P = saldo / Σ 1/D(m_k)
 //   A fórmula da planilha  =(S/((1-(1+i)^-n1)/i + (1-(1+j)^-n2)/(j(1+i)^n1)))*(1+i)  é o caso em que a
-//   1ª parcela vence 2 meses após a referência e as n1 primeiras parcelas são pré-chaves.
+//   1ª parcela está no mês 2 e as n1 primeiras parcelas são pré-chaves.
+//   Convenção conferida com o simulador de referência: R$ 788,57 (histórico) e o cenário de 4 sinais
+//   (entrega em 8 meses → linear R$ 583,14; escalonado R$ 620,62 / 635,29 / 578,99 / 395,76).
 //
 // Datas são strings "AAAA-MM-DD" (sem fuso horário, para não "pular" de dia).
 
@@ -35,8 +38,8 @@ export function somarMeses(isoData, n) {
   return iso({ a, mes, d: Math.min(x.d, diasNoMes(a, mes)) });
 }
 
-/** Competência (mês) de uma data, contada a partir do mês da referência (referência = 0). */
-export const competencia = (isoData, isoReferencia) => indiceMes(lerData(isoData)) - indiceMes(lerData(isoReferencia));
+/** Competência (mês) de uma data, contada a partir do mês da simulação (mês da simulação = 1). */
+export const competencia = (isoData, isoSimulacao) => indiceMes(lerData(isoData)) - indiceMes(lerData(isoSimulacao)) + 1;
 
 // ---------- dinheiro ----------
 export const centavos = (v) => Math.round((Number(v) || 0) * 100) / 100;
@@ -59,21 +62,22 @@ export const datasDasParcelas = (primeiroVencimento, quantidade) =>
   Array.from({ length: quantidade }, (_, k) => somarMeses(primeiroVencimento, k));
 
 // ---------- 5. correção ----------
-/** Taxa do mês m (m ≥ 1, contado da referência): pré-chaves até o mês da entrega, pós-chaves depois. */
-export const taxaDoMes = (m, mesEntrega, taxas) => (m <= mesEntrega ? taxas.pre : taxas.pos);
+/** Fase do mês m (m ≥ 1): pré-chaves enquanto m < meses até a entrega. */
+export const ehPreChaves = (m, mesesAteEntrega) => m < mesesAteEntrega;
+export const taxaDoMes = (m, mesesAteEntrega, taxas) => (ehPreChaves(m, mesesAteEntrega) ? taxas.pre : taxas.pos);
 
 /** Fatores acumulados D(0..ate). */
-export function fatoresAcumulados(ate, mesEntrega, taxas) {
+export function fatoresAcumulados(ate, mesesAteEntrega, taxas) {
   const D = [1];
-  for (let m = 1; m <= ate; m++) D.push(D[m - 1] * (1 + taxaDoMes(m, mesEntrega, taxas)));
+  for (let m = 1; m <= ate; m++) D.push(D[m - 1] * (1 + taxaDoMes(m, mesesAteEntrega, taxas)));
   return D;
 }
 
 /**
  * Calcula a simulação completa. Entrada:
  *   valorImovel, abatimentos[{rotulo, valor}], sinais[{rotulo, valor, data}],
- *   quantidadeParcelas, primeiroVencimento, dataReferencia, dataEntrega,
- *   taxas { pre, pos } (ao mês, ex.: 0.005), faixasEscalonado (ex.: 4), aumentoEscalonado (ex.: 0.05)
+ *   quantidadeParcelas, primeiroVencimento, dataSimulacao, mesesAteEntrega (ex.: 8),
+ *   taxas { pre, pos } (ao mês, ex.: 0.005), faixasEscalonado (ex.: 4)
  * Retorna valores, cronograma com a memória de cálculo de cada parcela e a lista de problemas.
  */
 export function simular(p) {
@@ -96,17 +100,18 @@ export function simular(p) {
   for (let i = 1; i < datasSinais.length; i++) {
     if (comparar(datasSinais[i], datasSinais[i - 1]) < 0) problemas.push('Os sinais precisam estar em ordem de data.');
   }
-  const ref = lerData(p.dataReferencia);
-  const ent = lerData(p.dataEntrega);
+  const ref = lerData(p.dataSimulacao);
+  const mesesEntregaTexto = String(p.mesesAteEntrega ?? '').trim();
+  const mesesAteEntrega = Number(mesesEntregaTexto);
   const pv = lerData(p.primeiroVencimento);
-  if (!ref) problemas.push('Informe a data de referência.');
-  if (!ent) problemas.push('Informe a data de entrega.');
+  if (!ref) problemas.push('Informe a data da simulação.');
+  if (!mesesEntregaTexto || !Number.isInteger(mesesAteEntrega) || mesesAteEntrega < 0) problemas.push('Informe em quantos meses é a entrega (0 se já entregue).');
   if (!pv) problemas.push('Informe a data da 1ª parcela.');
   if (n < 1) problemas.push('Informe a quantidade de parcelas.');
   const ultimoSinal = datasSinais.length ? datasSinais.reduce((a, b) => (comparar(a, b) >= 0 ? a : b)) : null;
   if (pv && ultimoSinal && comparar(pv, ultimoSinal) <= 0) problemas.push('A 1ª parcela precisa vencer depois do último sinal.');
-  if (pv && ref && indiceMes(pv) <= indiceMes(ref)) problemas.push('A 1ª parcela precisa vencer depois do mês da data de referência.');
-  if (ref && ent && indiceMes(ent) < indiceMes(ref)) problemas.push('A entrega não pode ser antes da data de referência.');
+  if (pv && ref && indiceMes(pv) < indiceMes(ref)) problemas.push('A 1ª parcela não pode vencer antes do mês da simulação.');
+  if (ref && datasSinais.some((d) => indiceMes(d) < indiceMes(ref))) problemas.push('Os sinais não podem vencer antes do mês da simulação.');
 
   const base = { composicao: comp, sinais, totalSinais, saldo, quantidadeParcelas: n, taxas, problemas };
   if (problemas.length || saldo <= 0) {
@@ -116,9 +121,8 @@ export function simular(p) {
 
   // ---- cronograma e memória de cálculo ----
   const datas = datasDasParcelas(p.primeiroVencimento, n);
-  const mesEntrega = competencia(p.dataEntrega, p.dataReferencia);
-  const meses = datas.map((d) => competencia(d, p.dataReferencia));
-  const D = fatoresAcumulados(meses[n - 1], mesEntrega, taxas);
+  const meses = datas.map((d) => competencia(d, p.dataSimulacao));
+  const D = fatoresAcumulados(meses[n - 1], mesesAteEntrega, taxas);
   const descontos = meses.map((m) => 1 / D[m]); // valor presente de R$ 1 pago no mês m
 
   // Linear: P = saldo / Σ 1/D(m)
@@ -126,18 +130,16 @@ export function simular(p) {
   const exata = saldo / somaDesc;
   const parcela = centavos(exata);
 
-  // Escalonado: faixas consecutivas; cada faixa vale (1 + aumento) × a anterior; a 1ª faixa sai do valor presente.
+  // Escalonado: faixas consecutivas de mesmo tamanho; o saldo (em valor presente) é dividido entre elas
+  // em pesos decrescentes F, F-1, …, 1 (4 faixas → 40%, 30%, 20%, 10%). Cada faixa tem parcela fixa.
   const faixas = Math.min(n, Math.max(1, Math.floor(Number(p.faixasEscalonado) || 1)));
-  const aumento = Number(p.aumentoEscalonado) || 0;
   const tamanho = Math.ceil(n / faixas);
-  const faixaDe = (k) => Math.min(faixas - 1, Math.floor(k / tamanho));
-  const pesos = meses.map((_, k) => (1 + aumento) ** faixaDe(k));
-  const baseEscalonado = saldo / soma(pesos.map((w, k) => w * descontos[k]));
-  const gruposEscalonado = Array.from({ length: faixas }, (_, f) => {
-    const de = f * tamanho + 1;
-    const ate = Math.min(n, (f + 1) * tamanho);
-    return de <= ate ? { de, ate, quantidade: ate - de + 1, valor: centavos(baseEscalonado * (1 + aumento) ** f) } : null;
-  }).filter(Boolean);
+  const limites = Array.from({ length: faixas }, (_, f) => [f * tamanho, Math.min(n, (f + 1) * tamanho)]).filter(([a, b]) => a < b);
+  const somaPesos = soma(limites.map((_, f) => limites.length - f));
+  const gruposEscalonado = limites.map(([a, b], f) => {
+    const parte = (saldo * (limites.length - f)) / somaPesos; // valor presente que a faixa paga
+    return { de: a + 1, ate: b, quantidade: b - a, parteValorPresente: centavos(parte), valor: centavos(parte / soma(descontos.slice(a, b))) };
+  });
   const totalEscalonado = centavos(soma(gruposEscalonado.map((g) => g.valor * g.quantidade)));
 
   const cronograma = datas.map((data, k) => {
@@ -146,8 +148,8 @@ export function simular(p) {
       numero: k + 1,
       data,
       competencia: m,
-      fase: m <= mesEntrega ? 'pré-chaves' : 'pós-chaves',
-      taxa: taxaDoMes(m, mesEntrega, taxas),
+      fase: ehPreChaves(m, mesesAteEntrega) ? 'pré-chaves' : 'pós-chaves',
+      taxa: taxaDoMes(m, mesesAteEntrega, taxas),
       fator: D[m],
       parcela,
       valorPresente: parcela * descontos[k],
@@ -162,15 +164,16 @@ export function simular(p) {
     ...base,
     ok: true,
     datas: {
-      referencia: p.dataReferencia,
-      entrega: p.dataEntrega,
+      simulacao: p.dataSimulacao,
+      mesesAteEntrega,
+      // 1º mês com correção pós-chaves (mês da simulação + meses até a entrega − 1)
+      inicioPosChaves: somarMeses(`${p.dataSimulacao.slice(0, 8)}01`, mesesAteEntrega - 1),
       primeiroSinal: sinais[0]?.data || null,
       ultimoSinal: ultimoSinal ? iso(ultimoSinal) : null,
       primeiraParcela: datas[0],
       ultimaParcela: datas[n - 1],
-      mesEntrega,
-      mesesAtePrimeiraParcela: meses[0],
-      competenciasSinais: [...new Set(sinais.map((s) => (lerData(s.data) && ref ? competencia(s.data, p.dataReferencia) : null)))].filter((x) => x != null),
+      mesDaPrimeiraParcela: meses[0],
+      competenciasSinais: [...new Set(sinais.map((s) => (lerData(s.data) ? competencia(s.data, p.dataSimulacao) : null)))].filter((x) => x != null),
     },
     linear: {
       parcela,
@@ -183,7 +186,7 @@ export function simular(p) {
       // diferença de valor presente causada só pelo arredondamento da parcela em centavos
       diferencaArredondamento: centavos(vpArredondado - saldo),
     },
-    escalonado: { faixas, aumento, grupos: gruposEscalonado, total: totalEscalonado, correcao: centavos(totalEscalonado - saldo) },
+    escalonado: { faixas: gruposEscalonado.length, grupos: gruposEscalonado, total: totalEscalonado, correcao: centavos(totalEscalonado - saldo) },
     resumo: {
       totalSinais,
       totalParcelasLinear: totalParcelas,

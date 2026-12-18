@@ -24,6 +24,10 @@ export function lerNumero(texto) {
   const n = Number(normal);
   return Number.isFinite(n) ? n : 0;
 }
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const mesAno = (iso) => (iso ? `${MESES[Number(iso.slice(5, 7)) - 1]}/${iso.slice(0, 4)}` : '—');
+/** 4 faixas → "40% · 30% · 20% · 10%" */
+const pesosTexto = (f) => Array.from({ length: f }, (_, k) => `${Math.round(((f - k) * 1000) / (f * (f + 1) / 2)) / 10}%`.replace('.', ',')).join(' · ');
 const hojeISO = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no fuso local
 
 function simulacaoNova() {
@@ -35,8 +39,8 @@ function simulacaoNova() {
     recursosProprios: '', financiamento: '', outros: [],
     sinais: [{ valor: '', data: hoje }],
     prazo: 84, prazoPersonalizado: '',
-    dataReferencia: hoje, primeiroVencimento: somarMeses(dia15, 1), dataEntrega: '',
-    taxaPre: '0,5', taxaPos: '1,5', faixas: 4, aumento: '0',
+    dataSimulacao: hoje, primeiroVencimento: somarMeses(dia15, 1), mesesAteEntrega: '',
+    taxaPre: '0,5', taxaPos: '1,5', faixas: 4,
   };
 }
 
@@ -57,11 +61,10 @@ function paraMotor(s) {
     sinais: s.sinais.map((x, i) => ({ rotulo: i === 0 ? 'Sinal no ato' : `Sinal ${i}`, valor: lerNumero(x.valor), data: x.data })),
     quantidadeParcelas: s.prazo === 'outro' ? lerNumero(s.prazoPersonalizado) : s.prazo,
     primeiroVencimento: s.primeiroVencimento,
-    dataReferencia: s.dataReferencia,
-    dataEntrega: s.dataEntrega,
+    dataSimulacao: s.dataSimulacao,
+    mesesAteEntrega: s.mesesAteEntrega,
     taxas: { pre: lerNumero(s.taxaPre) / 100, pos: lerNumero(s.taxaPos) / 100 },
     faixasEscalonado: Number(s.faixas) || 1,
-    aumentoEscalonado: lerNumero(s.aumento) / 100,
   };
 }
 
@@ -160,7 +163,7 @@ export default function SimuladorAudaz() {
 
       <main className="container sim__corpo">
         <p className="sim__validacao">
-          <Icon name="alert" size={16} /> <span><b>Em validação.</b> O motor reproduz a planilha de referência (R$ 788,57), mas a regra de competência e as taxas ainda precisam ser homologadas com simulações reais. Confira a memória de cálculo.</span>
+          <Icon name="alert" size={16} /> <span><b>Em validação.</b> Os valores conferem com o simulador de referência em 2 casos (R$ 788,57 e o cenário de 4 sinais), mas a regra ainda precisa ser homologada com mais simulações reais. Confira a memória de cálculo.</span>
         </p>
 
         <div className="sim__grade">
@@ -226,21 +229,21 @@ export default function SimuladorAudaz() {
                   <Campo rotulo="Quantidade de parcelas"><input inputMode="numeric" value={s.prazoPersonalizado} onChange={muda('prazoPersonalizado')} /></Campo>
                 )}
                 <Campo rotulo="1ª parcela"><input type="date" value={s.primeiroVencimento} onChange={muda('primeiroVencimento')} /></Campo>
-                <Campo rotulo="Entrega do empreendimento"><input type="date" value={s.dataEntrega} onChange={muda('dataEntrega')} /></Campo>
+                <Campo rotulo="Entrega em (meses)"><input inputMode="numeric" value={s.mesesAteEntrega} onChange={muda('mesesAteEntrega')} placeholder="ex.: 8" /></Campo>
               </div>
               {r.ok && (
                 <ul className="sim__fatos">
                   <li>Sinais: {dataBR(r.datas.primeiroSinal)} a {dataBR(r.datas.ultimoSinal)} ({r.sinais.length} {r.sinais.length === 1 ? 'sinal' : 'sinais'} em {r.datas.competenciasSinais.length} {r.datas.competenciasSinais.length === 1 ? 'competência' : 'competências'})</li>
                   <li>Parcelas: {dataBR(r.datas.primeiraParcela)} a {dataBR(r.datas.ultimaParcela)} · mensais</li>
                   <li>{r.linear.parcelasPre} parcelas pré-chaves · {r.linear.parcelasPos} pós-chaves</li>
-                  <li>{r.datas.mesesAtePrimeiraParcela} meses entre a referência e a 1ª parcela · entrega no mês {r.datas.mesEntrega}</li>
+                  <li>1ª parcela no mês {r.datas.mesDaPrimeiraParcela} da simulação · correção pós-chaves a partir de {mesAno(r.datas.inicioPosChaves)}</li>
                 </ul>
               )}
             </Bloco>
 
-            <Bloco n={5} titulo="Parâmetros de correção" ajuda="Pré-chaves até o mês da entrega (inclusive); pós-chaves depois. Os meses contam a partir da data de referência.">
+            <Bloco n={5} titulo="Parâmetros de correção" ajuda="O mês da simulação é o mês 1. A taxa pré-chaves vale enquanto o mês for menor que os meses até a entrega; depois, pós-chaves.">
               <div className="sim__campos">
-                <Campo rotulo="Data de referência"><input type="date" value={s.dataReferencia} onChange={muda('dataReferencia')} /></Campo>
+                <Campo rotulo="Data da simulação"><input type="date" value={s.dataSimulacao} onChange={muda('dataSimulacao')} /></Campo>
                 <Campo rotulo="Correção pré-chaves (% a.m.)"><input inputMode="decimal" value={s.taxaPre} onChange={muda('taxaPre')} /></Campo>
                 <Campo rotulo="Correção pós-chaves (% a.m.)"><input inputMode="decimal" value={s.taxaPos} onChange={muda('taxaPos')} /></Campo>
               </div>
@@ -272,16 +275,15 @@ export default function SimuladorAudaz() {
 
                 <div className="sim__card">
                   <h3>7 · Fluxo escalonado</h3>
-                  <div className="sim__campos sim__campos--2">
+                  <div className="sim__campos">
                     <Campo rotulo="Faixas"><select value={s.faixas} onChange={muda('faixas')}>{[1, 2, 3, 4, 5, 6].map((f) => <option key={f}>{f}</option>)}</select></Campo>
-                    <Campo rotulo="Aumento entre faixas (%)"><input inputMode="decimal" value={s.aumento} onChange={muda('aumento')} /></Campo>
                   </div>
                   <ul className="sim__faixas">
                     {r.escalonado.grupos.map((g) => (
                       <li key={g.de}><span>Meses {g.de}–{g.ate}</span><b>{brl(g.valor)}</b></li>
                     ))}
                   </ul>
-                  <p className="sim__nota">Mesmo valor presente do linear; cada faixa vale a anterior + o aumento informado. Total {brl(r.escalonado.total)}.</p>
+                  <p className="sim__nota">O saldo é dividido entre as faixas em pesos decrescentes ({pesosTexto(r.escalonado.grupos.length)}, em valor presente). Total {brl(r.escalonado.total)}.</p>
                 </div>
 
                 <div className="sim__card">
@@ -438,7 +440,7 @@ function Impressao({ s, r }) {
           {/* Enquanto a regra não for homologada, o PDF não pode parecer definitivo. */}
           <small>Plano de pagamento · Crédito Associativo · Prévia (cálculo em validação)</small>
           <h1>{s.empreendimento || 'Simulação'}</h1>
-          <p>{[s.cliente && `Cliente: ${s.cliente}`, s.unidade && `Unidade: ${s.unidade}`, s.dataEntrega && `Entrega: ${dataBR(s.dataEntrega)}`].filter(Boolean).join(' · ')}</p>
+          <p>{[s.cliente && `Cliente: ${s.cliente}`, s.unidade && `Unidade: ${s.unidade}`, String(s.mesesAteEntrega).trim() && `Entrega em ${s.mesesAteEntrega} meses`].filter(Boolean).join(' · ')}</p>
         </div>
         <b>AUDAZ<span>SQUAD</span></b>
       </header>
