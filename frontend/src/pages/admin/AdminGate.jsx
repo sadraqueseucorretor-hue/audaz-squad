@@ -54,6 +54,7 @@ export default function AdminGate() {
             <NavLink to="/admin/disponibilidade">Disponibilidade</NavLink>
             <NavLink to="/admin/simulador">Simulador</NavLink>
             <NavLink to="/admin/analise-risco">Análise de risco</NavLink>
+            <NavLink to="/admin/planos">Planos compartilhados</NavLink>
             <NavLink to="/admin/integracao">Integração</NavLink>
             <NavLink to="/admin/marca">Logo e textos</NavLink>
             <NavLink to="/admin/usuarios">Administradores</NavLink>

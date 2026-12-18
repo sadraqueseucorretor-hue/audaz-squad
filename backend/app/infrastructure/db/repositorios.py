@@ -12,14 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...domain.catalogo import ConfigSite, EmpreendimentoCatalogo, RegistroAuditoria
 from ...domain.conta import CredencialArmazenada, UsuarioAdmin
+from ...domain.planos import PlanoCompartilhado
 from ...domain.repositorios_dados import (
     RepositorioCatalogo,
     RepositorioConfig,
     RepositorioCredencialBoraVender,
+    RepositorioPlanos,
     RepositorioUsuarios,
 )
 from .models import (
     AuditoriaConfigModel,
+    PlanoCompartilhadoModel,
     ConfigModel,
     CredencialBoraVenderModel,
     EmpreendimentoCatalogoModel,
@@ -152,6 +155,51 @@ class RepositorioConfigDB(RepositorioConfig):
                               antes=dict(m.antes or {}), depois=dict(m.depois or {}), criado_em=m.criado_em)
             for m in res.scalars()
         ]
+
+
+def _plano(m: PlanoCompartilhadoModel) -> PlanoCompartilhado:
+    return PlanoCompartilhado(
+        token=m.token, raiz=m.raiz, versao=m.versao, dados=dict(m.dados or {}), origem=m.origem,
+        revogado=m.revogado, criado_por=m.criado_por, criado_em=m.criado_em,
+    )
+
+
+class RepositorioPlanosDB(RepositorioPlanos):
+    def __init__(self, sessao: AsyncSession) -> None:
+        self._s = sessao
+
+    async def por_token(self, token: str) -> PlanoCompartilhado | None:
+        m = await self._s.get(PlanoCompartilhadoModel, token)
+        return _plano(m) if m else None
+
+    async def da_cadeia(self, raiz: str) -> Sequence[PlanoCompartilhado]:
+        res = await self._s.execute(
+            select(PlanoCompartilhadoModel).where(PlanoCompartilhadoModel.raiz == raiz).order_by(PlanoCompartilhadoModel.versao)
+        )
+        return [_plano(m) for m in res.scalars()]
+
+    async def criar(self, plano: PlanoCompartilhado) -> PlanoCompartilhado:
+        m = PlanoCompartilhadoModel(
+            token=plano.token, raiz=plano.raiz, versao=plano.versao, origem=plano.origem,
+            dados=dict(plano.dados), criado_por=plano.criado_por,
+        )
+        self._s.add(m)
+        await self._s.flush()
+        return _plano(m)
+
+    async def revogar(self, token: str) -> bool:
+        m = await self._s.get(PlanoCompartilhadoModel, token)
+        if not m:
+            return False
+        m.revogado = True
+        await self._s.flush()
+        return True
+
+    async def recentes(self, limite: int = 100) -> Sequence[PlanoCompartilhado]:
+        res = await self._s.execute(
+            select(PlanoCompartilhadoModel).order_by(PlanoCompartilhadoModel.criado_em.desc()).limit(limite)
+        )
+        return [_plano(m) for m in res.scalars()]
 
 
 class RepositorioCredencialBoraVenderDB(RepositorioCredencialBoraVender):

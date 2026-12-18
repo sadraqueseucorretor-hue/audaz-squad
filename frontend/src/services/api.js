@@ -93,3 +93,9 @@ export const listarEmpreendimentosBV = ({ somenteDisponiveis = false } = {}) =>
   get(`/empreendimentos${somenteDisponiveis ? '?somente_disponiveis=true' : ''}`);
 export const obterDisponibilidade = (idEmpreendimento) =>
   get(`/empreendimentos/${encodeURIComponent(idEmpreendimento)}/disponibilidade`);
+
+// ---- planos do Simulador Audaz compartilhados por link ----
+export const compartilharPlano = (dados, origem = null) => post('/planos', { dados, origem });
+export const abrirPlano = (token) => get(`/planos/${encodeURIComponent(token)}`);
+export const listarPlanos = (limite = 100) => get(`/planos?limite=${limite}`, true);
+export const revogarPlano = (token) => del(`/planos/${encodeURIComponent(token)}`);

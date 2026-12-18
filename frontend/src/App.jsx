@@ -18,6 +18,7 @@ const AdminTabela = lazy(() => import('./pages/admin/AdminTabela.jsx'));
 const AdminDisponibilidade = lazy(() => import('./pages/admin/AdminDisponibilidade.jsx'));
 const AdminAnaliseRisco = lazy(() => import('./pages/admin/AdminAnaliseRisco.jsx'));
 const AdminSimulador = lazy(() => import('./pages/admin/AdminSimulador.jsx'));
+const AdminPlanos = lazy(() => import('./pages/admin/AdminPlanos.jsx'));
 const AdminIntegracao = lazy(() => import('./pages/admin/AdminIntegracao.jsx'));
 const AdminUsuarios = lazy(() => import('./pages/admin/AdminUsuarios.jsx'));
 
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/disponibilidade" element={<Disponibilidade />} />
           <Route path="/simulador" element={<Simulador />} />
           <Route path="/simulador/audaz" element={<SimuladorAudaz />} />
+          <Route path="/plano/:token" element={<SimuladorAudaz key="plano" />} />
           <Route path="/ilove-audaz" element={<IloveAudaz />} />
           <Route path="/empreendimento/:slug/ver/:tipo/:indice" element={<Visualizador />} />
           <Route path="/admin" element={<AdminGate />}>
@@ -51,6 +53,7 @@ export default function App() {
             <Route path="disponibilidade" element={<AdminDisponibilidade />} />
             <Route path="analise-risco" element={<AdminAnaliseRisco />} />
             <Route path="simulador" element={<AdminSimulador />} />
+            <Route path="planos" element={<AdminPlanos />} />
             <Route path="usuarios" element={<AdminUsuarios />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

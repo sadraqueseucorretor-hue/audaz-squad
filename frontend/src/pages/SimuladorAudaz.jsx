@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import BuscaEmpreendimento from '../components/BuscaEmpreendimento.jsx';
 import EscolherUnidade from '../components/EscolherUnidade.jsx';
 import AnaliseRisco from '../components/AnaliseRisco.jsx';
-import { listarEmpreendimentosBV } from '../services/api.js';
+import CompartilharPlano from '../components/CompartilharPlano.jsx';
+import { abrirPlano, compartilharPlano, listarEmpreendimentosBV } from '../services/api.js';
+import { linkDoPlano, resumoDoPlano } from '../utils/compartilhar.js';
 import {
   acharPorNome, empreendimentosVisiveis, entregaDoEmpreendimento, mesesAteEntrega, textoEntrega,
 } from '../utils/disponibilidade.js';
 import { useDados } from '../context/DadosContext.jsx';
 import { tituloDaAba } from '../utils/tituloAba.js';
 import { simular, somarMeses } from '../utils/motorFinanceiro.js';
-import { RANKINGS, politicasDoSite } from '../utils/analiseRisco.js';
+import { RANKINGS, analisarRisco, politicasDoSite } from '../utils/analiseRisco.js';
 import {
   SECOES, abatimentosDoMotor, comporDescontos, comporRecursos, configDoSimulador, dezembrosDisponiveis,
   migrarSimulacao, pendencias, podeAdicionarSinal, primeiraMensalAposSinais, rotuloSinal, sinaisDoMotor, validarAnuais,
@@ -130,10 +132,50 @@ export default function SimuladorAudaz() {
   const [comparar, setComparar] = useState([]);
   const [verMemoria, setVerMemoria] = useState(false);
   const [aviso, setAviso] = useState('');
+  // Plano compartilhado por link (/plano/:token): abre só para ver; EDITAR PLANO libera o formulário.
+  const { token } = useParams();
+  const [plano, setPlano] = useState(token ? { carregando: true } : null);
+  const [editando, setEditando] = useState(!token);
+  const [compartilhando, setCompartilhando] = useState(null);
+  const [ultimo, setUltimo] = useState(null); // última versão compartilhada: { token, versao, link, json }
 
   useEffect(() => {
     document.title = tituloDaAba(site, 'Simulador Audaz');
   }, [site]);
+
+  useEffect(() => {
+    setUltimo(null);
+    if (!token) { setPlano(null); setEditando(true); return undefined; }
+    let vivo = true;
+    setPlano({ carregando: true });
+    setEditando(false);
+    abrirPlano(token)
+      .then((p) => {
+        if (!vivo) return;
+        const dados = { ...simulacaoNova(config), ...migrarSimulacao(p.dados || {}) };
+        setS(dados);
+        setIdAtual(null);
+        setVerMemoria(true);
+        setUltimo({ token: p.token, versao: p.versao, link: linkDoPlano(p.token), json: JSON.stringify(dados) });
+        setPlano({ ...p, inicial: dados });
+      })
+      .catch((e) => vivo && setPlano({
+        erro: e.status === 410 ? 'Este link foi revogado e não está mais disponível.'
+          : e.status === 404 ? 'Link de plano não encontrado. Confira se o endereço está completo.'
+            : 'Não foi possível abrir o plano agora. Tente de novo em instantes.',
+      }));
+    return () => { vivo = false; };
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Planos compartilhados têm dados do cliente: fora dos buscadores.
+  useEffect(() => {
+    if (!token) return undefined;
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, [token]);
 
   useEffect(() => {
     listarEmpreendimentosBV().then(setListaBV).catch(() => setErroBV(true));
@@ -188,6 +230,12 @@ export default function SimuladorAudaz() {
   const bloqueios = [...lido.descontos.problemas, ...lido.anuais.problemas];
   const ok = r.ok && bloqueios.length === 0;
   const faltam = pendencias(config, s, lido);
+  // Mesma análise do painel de risco, para o resumo compartilhado.
+  const outrasParcelas = lerNumero(s.risco?.outrasParcelas);
+  const analise = useMemo(() => {
+    const a = analisarRisco(r, { ranking: s.ranking, renda: lido.renda, parcelaFinanciamento: lido.parcelaFinanciamento, outrasParcelas }, configRisco);
+    return { ...a, alertas: [...a.alertas, ...lido.anuais.problemas.map((texto) => ({ nivel: 'alto', tipo: 'anual', texto }))] };
+  }, [r, s.ranking, lido, outrasParcelas, configRisco]);
 
   const muda = (campo) => (e) => setS((x) => ({ ...x, [campo]: e.target.value }));
   const mudaLista = (lista, i, campo, valor) =>
@@ -244,7 +292,30 @@ export default function SimuladorAudaz() {
     setComparar((c) => c.filter((x) => x !== id));
     if (idAtual === id) setIdAtual(null);
   }
+  // ---------- compartilhar ----------
+  const jsonAtual = JSON.stringify(s);
+  const alterado = !ultimo || ultimo.json !== jsonAtual;
+  const origem = token || ultimo?.token || null; // compartilhar de novo cria a próxima versão da mesma cadeia
+  function gerarLink() {
+    if (ultimo && !alterado) return Promise.resolve(ultimo); // nada mudou: o mesmo link
+    return compartilharPlano(s, origem).then((res) => {
+      const u = { ...res, link: linkDoPlano(res.token), json: jsonAtual };
+      setUltimo(u);
+      return u;
+    });
+  }
+  const textoDoPlano = (res) => resumoDoPlano({
+    s, r, lido, risco: analise, rotuloRanking: configRisco.politicas[s.ranking]?.rotulo,
+    mostrarLinear: config.mostrarLinear, link: res.link, atualizado: res.versao > 1, versao: res.versao,
+  });
+  function fecharCompartilhar(estado) {
+    setCompartilhando(null);
+    // gerente que editou e devolveu: a tela passa a mostrar a versão nova
+    if (token && estado?.token && estado.token !== token) navigate(`/plano/${estado.token}`);
+  }
+
   function nova() {
+    if (token) return navigate('/simulador/audaz');
     setS(simulacaoNova(config));
     setIdAtual(null);
     setAviso('');
@@ -521,6 +592,11 @@ export default function SimuladorAudaz() {
             <strong>Simulador Audaz</strong>
             <span>Montagem de proposta · fluxo corrigido</span>
           </div>
+          {(!plano || plano.token) && (
+            <button type="button" className="visor__botao visor__botao--claro" onClick={() => setCompartilhando({ atualizado: Boolean(origem) && alterado })} disabled={!ok} title={ok ? undefined : 'Complete a simulação para compartilhar'}>
+              <Icon name="share" size={17} /> <span className="sim__rotulo">{origem && alterado ? 'Compartilhar plano atualizado' : 'Compartilhar plano'}</span>
+            </button>
+          )}
           <button type="button" className="visor__botao visor__botao--claro" onClick={nova}><Icon name="refresh" size={17} /> <span className="sim__rotulo">Nova</span></button>
           <button type="button" className="visor__botao" onClick={() => window.print()} disabled={!ok || faltam.length > 0} title={faltam.length ? `Falta: ${faltam.join(', ')}` : undefined}><Icon name="download" size={17} /> <span className="sim__rotulo">Gerar PDF</span></button>
         </div>
@@ -536,10 +612,19 @@ export default function SimuladorAudaz() {
         <p className="sim__validacao">
           <Icon name="alert" size={16} /> <span><b>Em validação.</b> Os valores conferem com o simulador de referência nos cenários homologados, mas a regra ainda precisa ser confirmada com mais simulações reais. Confira a memória de cálculo.</span>
         </p>
+        {plano && (
+          <BarraPlano
+            plano={plano} token={token} editando={editando} alterado={alterado}
+            onEditar={() => setEditando(true)}
+            onDescartar={() => { setS(plano.inicial); setEditando(false); }}
+          />
+        )}
+        {(!plano || plano.token) && <>
         {faltam.length > 0 && (
           <p className="sim__pendentes"><Icon name="info" size={16} /> <span><b>Campos obrigatórios:</b> {faltam.join(' · ')}</span></p>
         )}
 
+        <fieldset className="sim__trava" disabled={!editando}>
         <div className="sim__grade">
           <div className="sim__form">
             {ordem.map((k, i) => secoes[k](i + 1))}
@@ -607,6 +692,7 @@ export default function SimuladorAudaz() {
           lerNumero={lerNumero}
           anuais={{ ...lido.anuais, limiteRenda: config.anuais.limiteRenda }}
         />
+        </fieldset>
 
         {ok && (
           <section className="sim__card sim__memoria">
@@ -634,6 +720,8 @@ export default function SimuladorAudaz() {
           </section>
         )}
 
+        </>}
+
         <p className="sim__rodape">Simulação estimada, sujeita a análise de crédito e às condições vigentes no fechamento. <Link to="/simulador">Voltar ao simulador anterior</Link></p>
       </main>
 
@@ -648,6 +736,10 @@ export default function SimuladorAudaz() {
 
       {ok && <Impressao s={s} r={r} lido={lido} config={config} />}
 
+      {compartilhando && (
+        <CompartilharPlano atualizado={compartilhando.atualizado} gerar={gerarLink} textoCom={textoDoPlano} onFechar={fecharCompartilhar} />
+      )}
+
       {escolhendo && (
         <EscolherUnidade
           emp={escolhendo}
@@ -655,6 +747,48 @@ export default function SimuladorAudaz() {
           onEscolher={escolherUnidade}
           onFechar={() => setEscolhendo(null)}
         />
+      )}
+    </div>
+  );
+}
+
+/** Faixa do plano aberto por link: versão, versões anteriores e EDITAR PLANO. */
+function BarraPlano({ plano, token, editando, alterado, onEditar, onDescartar }) {
+  if (plano.carregando) return <p className="sim__plano">Abrindo o plano…</p>;
+  if (plano.erro) {
+    return (
+      <div className="sim__plano sim__plano--erro" role="alert">
+        <p><Icon name="alert" size={16} /> {plano.erro}</p>
+        <Link className="btn btn--ghost" to="/simulador/audaz">Nova simulação</Link>
+      </div>
+    );
+  }
+  const versoes = [...(plano.versoes || [])].sort((a, b) => a.versao - b.versao);
+  const recente = versoes.find((v) => v.token === plano.mais_recente);
+  const quando = plano.criado_em ? new Date(plano.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  return (
+    <div className="sim__plano">
+      <div className="sim__plano-info">
+        <strong><Icon name="share" size={15} /> Plano compartilhado · versão {plano.versao}</strong>
+        <span>{quando && `criada em ${quando}`}{plano.mais_recente === token ? ' · versão mais recente' : ''}</span>
+        {plano.mais_recente !== token && recente && (
+          <Link className="sim__link" to={`/plano/${recente.token}`}>Existe uma versão mais nova (versão {recente.versao}) — abrir</Link>
+        )}
+        {versoes.length > 1 && (
+          <nav className="sim__plano-versoes" aria-label="Versões do plano">
+            {versoes.map((v) => (v.token === token
+              ? <b key={v.token} aria-current="page">v{v.versao}</b>
+              : <Link key={v.token} to={`/plano/${v.token}`}>v{v.versao}</Link>))}
+          </nav>
+        )}
+      </div>
+      {editando ? (
+        <div className="sim__plano-acoes">
+          <span>{alterado ? 'Alterações ainda não compartilhadas: use Compartilhar plano atualizado.' : 'Editando. As contas são refeitas a cada alteração.'}</span>
+          <button type="button" className="btn btn--ghost" onClick={onDescartar}>Descartar alterações</button>
+        </div>
+      ) : (
+        <button type="button" className="btn btn--primary" onClick={onEditar}><Icon name="sliders" size={16} /> EDITAR PLANO</button>
       )}
     </div>
   );

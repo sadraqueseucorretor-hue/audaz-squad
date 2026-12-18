@@ -62,6 +62,21 @@ class AuditoriaConfigModel(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_agora, index=True)
 
 
+class PlanoCompartilhadoModel(Base):
+    """Versão imutável de um plano compartilhado por link."""
+
+    __tablename__ = "planos_compartilhados"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    raiz: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    versao: Mapped[int] = mapped_column(Integer, nullable=False)
+    origem: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    dados: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    revogado: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    criado_por: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_agora, index=True)
+
+
 class CredencialBoraVenderModel(Base):
     __tablename__ = "credencial_bora_vender"
 

@@ -10,6 +10,7 @@ from collections.abc import Sequence
 
 from .catalogo import ConfigSite, EmpreendimentoCatalogo, RegistroAuditoria
 from .conta import CredencialArmazenada, UsuarioAdmin
+from .planos import PlanoCompartilhado
 
 
 class RepositorioUsuarios(ABC):
@@ -64,6 +65,23 @@ class RepositorioConfig(ABC):
 
     @abstractmethod
     async def listar_auditoria(self, limite: int = 100) -> Sequence[RegistroAuditoria]: ...
+
+
+class RepositorioPlanos(ABC):
+    @abstractmethod
+    async def por_token(self, token: str) -> PlanoCompartilhado | None: ...
+
+    @abstractmethod
+    async def da_cadeia(self, raiz: str) -> Sequence[PlanoCompartilhado]: ...
+
+    @abstractmethod
+    async def criar(self, plano: PlanoCompartilhado) -> PlanoCompartilhado: ...
+
+    @abstractmethod
+    async def revogar(self, token: str) -> bool: ...
+
+    @abstractmethod
+    async def recentes(self, limite: int = 100) -> Sequence[PlanoCompartilhado]: ...
 
 
 class RepositorioCredencialBoraVender(ABC):

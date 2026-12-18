@@ -345,3 +345,31 @@
   .sim-pdf tr.forte td { font-weight: 700; color: #022859; }
   .sim-pdf__nota { margin-top: 14px; font-size: 10px; color: #666; line-height: 1.5; }
 }
+
+/* ---------- plano compartilhado por link ---------- */
+.sim__trava { min-width: 0; margin: 0; padding: 0; border: 0; }
+.sim__trava:disabled .sim__form, .sim__trava:disabled .risco { opacity: 0.92; }
+.sim__trava:disabled input, .sim__trava:disabled select, .sim__trava:disabled textarea { color: var(--texto); -webkit-text-fill-color: var(--texto); background: var(--gelo); cursor: default; }
+.sim__plano { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--borda); border-left: 4px solid var(--azul); border-radius: var(--raio-sm); background: var(--superficie); }
+.sim__plano--erro { border-left-color: #c0392b; }
+.sim__plano--erro p { display: flex; align-items: center; gap: 8px; margin: 0; }
+.sim__plano-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sim__plano-info strong { display: flex; align-items: center; gap: 6px; }
+.sim__plano-info > span { font-size: 13px; color: var(--texto-suave); }
+.sim__plano-versoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: 13px; }
+.sim__plano-versoes a, .sim__plano-versoes b { padding: 2px 9px; border: 1px solid var(--borda); border-radius: 999px; text-decoration: none; color: inherit; }
+.sim__plano-versoes b { background: var(--azul); border-color: var(--azul); color: #fff; }
+.sim__plano-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--texto-suave); }
+.comp__janela { max-width: 640px; align-self: center; max-height: 100%; }
+.comp__conteudo { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; overflow: auto; }
+.comp__link { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texto-suave); }
+.comp__link input { min-height: 40px; padding: 0 10px; border: 1px solid var(--borda); border-radius: var(--raio-sm); font: inherit; color: var(--texto); background: var(--gelo); }
+.comp__texto { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: var(--raio-sm); font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--texto); background: var(--gelo); resize: vertical; }
+.comp__acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.comp__acoes .btn { flex: 1 1 220px; justify-content: center; }
+.comp__whats { background: #1f9d55; border-color: #1f9d55; color: #fff; text-decoration: none; }
+@media (max-width: 640px) {
+  .comp__janela { align-self: stretch; }
+  .sim__plano { flex-direction: column; align-items: stretch; }
+  .sim__plano > .btn { justify-content: center; }
+}

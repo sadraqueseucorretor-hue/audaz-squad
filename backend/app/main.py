@@ -43,6 +43,7 @@ from .interface.api.routers import (
     empreendimentos,
     health,
     integracao,
+    planos,
     usuarios,
 )
 
@@ -127,6 +128,7 @@ def criar_app() -> FastAPI:
         integracao.router,
         empreendimentos.router,
         catalogo.router,
+        planos.router,
     ):
         app.include_router(roteador, prefix=config.prefixo_api)
 
