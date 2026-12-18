@@ -320,7 +320,7 @@ export default function SimuladorAudaz() {
   }
   const textoDoPlano = (res) => resumoDoPlano({
     s, r, lido, risco: analise, rotuloRanking: configRisco.politicas[s.ranking]?.rotulo,
-    mostrarLinear: config.mostrarLinear, mostrarEscalonado: comEscalonado, link: res.link, atualizado: res.versao > 1, versao: res.versao,
+    mostrarLinear: config.mostrarLinear, mostrarEscalonado: comEscalonado, sugestaoSinal, link: res.link, atualizado: res.versao > 1, versao: res.versao,
   });
   function fecharCompartilhar(estado) {
     setCompartilhando(null);
