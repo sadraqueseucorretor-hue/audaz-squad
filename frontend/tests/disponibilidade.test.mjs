@@ -35,3 +35,25 @@ test('espelho: blocos em ordem e andares do mais alto ao térreo', () => {
   assert.deepEqual(g[0].andares.map((a) => a.andar), [4, 1]);
   assert.deepEqual(g[0].andares[0].unidades.map((x) => x.identificador), ['BL02-0401', 'BL02-0402']);
 });
+
+test('admin: empreendimentos ocultos não aparecem; novos aparecem', async () => {
+  const { empreendimentosVisiveis } = await import('../src/utils/disponibilidade.js');
+  const lista = [{ id: 1, nome: 'A' }, { id: '2', nome: 'B' }, { id: 3, nome: 'C' }];
+  assert.deepEqual(empreendimentosVisiveis(lista, { disponibilidade: { ocultos: ['1', 2] } }).map((e) => e.nome), ['C']);
+  assert.equal(empreendimentosVisiveis(lista, {}).length, 3);
+});
+
+test('entrega: admin > Bora Vender > catálogo do Audaz', async () => {
+  const { entregaDoEmpreendimento, textoEntrega } = await import('../src/utils/disponibilidade.js');
+  const catalogo = [{ nome: 'Viva Vida Maracanaú', entrega: 'Dez/2027' }];
+  const emp = { id: 7, nome: 'Direcional Viva Vida Maracanau' };
+  assert.deepEqual(entregaDoEmpreendimento(emp, {}, catalogo), { texto: 'Dez/2027', origem: 'catalogo' });
+  assert.deepEqual(entregaDoEmpreendimento({ ...emp, entrega: '2027-06-30' }, {}, catalogo), { texto: '2027-06-30', origem: 'bora' });
+  assert.deepEqual(entregaDoEmpreendimento(emp, { disponibilidade: { entregas: { 7: ' Jun/2028 ' } } }, catalogo), { texto: 'Jun/2028', origem: 'admin' });
+  assert.equal(entregaDoEmpreendimento({ id: 9, nome: 'Outro' }, {}, catalogo), null);
+  assert.equal(textoEntrega('2027-06-30'), 'jun/2027');
+  assert.equal(textoEntrega('Dez/2027'), 'dez/2027');
+  assert.equal(textoEntrega('31/06/2027'), 'jun/2027');
+  assert.equal(textoEntrega('2028'), '2028');
+  assert.equal(textoEntrega('a definir'), 'a definir');
+});

@@ -1136,3 +1136,27 @@ button.material__link { width: 100%; border: 0; font: inherit; text-align: left;
 .simulador__abrir .visor__botao { min-height: 46px; padding: 0 22px; font-size: 15px; }
 .simulador__passos { margin: 8px 0 4px; padding-left: 22px; text-align: left; color: var(--texto); font-size: 14px; line-height: 1.6; }
 .simulador__audaz { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; font-weight: 700; color: var(--azul); }
+/* Disponibilidade: previsão de entrega do empreendimento escolhido */
+.disp__entrega { display: inline-flex; align-items: center; gap: 8px; margin: -6px 0 16px; padding: 6px 12px; border-radius: 999px; background: var(--gelo); color: var(--azul); font-size: 14px; }
+/* Admin → Disponibilidade */
+.adisp__conta { margin-left: 8px; font-family: var(--fonte-corpo, inherit); font-size: 13px; font-weight: 500; color: var(--texto-suave); }
+.adisp__barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.adisp__busca { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 42px; border: 1px solid var(--borda); border-radius: var(--raio-sm); color: var(--texto-suave); }
+.adisp__busca input { flex: 1; border: 0; outline: none; font: inherit; background: transparent; min-width: 0; }
+.adisp__lista { list-style: none; padding: 0; display: grid; gap: 8px; }
+.adisp__lista li { display: grid; grid-template-columns: auto minmax(0, 1fr) 190px; gap: 14px; align-items: center; padding: 10px 14px; border-radius: var(--raio-sm); background: var(--gelo); }
+.adisp__lista li.oculto { opacity: 0.55; background: #fafafa; }
+.adisp__nome { display: flex; flex-direction: column; min-width: 0; }
+.adisp__nome strong { color: var(--azul); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adisp__nome small, .adisp__entrega small { color: var(--texto-suave); font-size: 12px; }
+.adisp__entrega { display: grid; gap: 2px; font-size: 12px; }
+.adisp__entrega > span { font-weight: 600; color: var(--azul); }
+.adisp__entrega input { min-height: 36px; padding: 6px 10px; border: 1px solid var(--borda); border-radius: var(--raio-sm); font: inherit; font-size: 14px; background: var(--superficie); }
+@media (max-width: 640px) { .adisp__lista li { grid-template-columns: auto minmax(0, 1fr); } .adisp__entrega { grid-column: 1 / -1; } }
+.adisp__campos { display: grid; gap: 16px; margin-top: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.adisp__campos h4 { color: var(--azul); margin-bottom: 6px; }
+.adisp__campos dl { display: grid; gap: 2px; font-size: 13px; }
+.adisp__campos dl div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 8px; border-radius: 6px; }
+.adisp__campos dl div.destaque { background: #fff3c4; font-weight: 600; }
+.adisp__campos dt { font-family: ui-monospace, monospace; }
+.adisp__campos dd { color: var(--texto-suave); text-align: right; word-break: break-all; }

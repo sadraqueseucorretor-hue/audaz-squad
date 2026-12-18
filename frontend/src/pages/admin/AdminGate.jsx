@@ -51,10 +51,10 @@ export default function AdminGate() {
           <nav className="admin__nav">
             <NavLink to="/admin" end>Empreendimentos</NavLink>
             <NavLink to="/admin/tabela">Tabela de valores</NavLink>
+            <NavLink to="/admin/disponibilidade">Disponibilidade</NavLink>
             <NavLink to="/admin/integracao">Integração</NavLink>
             <NavLink to="/admin/marca">Logo e textos</NavLink>
             <NavLink to="/admin/usuarios">Administradores</NavLink>
-            <Link to="/disponibilidade" target="_blank">Disponibilidade</Link>
             <Link to="/" target="_blank">Ver site</Link>
           </nav>
           <button type="button" className="admin__sair" onClick={sair} title={usuario.email}>Sair</button>

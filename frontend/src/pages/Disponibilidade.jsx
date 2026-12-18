@@ -5,7 +5,10 @@ import Icon from '../components/Icon.jsx';
 import { useDados } from '../context/DadosContext.jsx';
 import { tituloDaAba } from '../utils/tituloAba.js';
 import { normalizar } from '../utils/format.js';
-import { agruparEspelho, numeroCurto, termosDeBusca, unidadeCombina } from '../utils/disponibilidade.js';
+import {
+  acharPorNome, agruparEspelho, empreendimentosVisiveis, entregaDoEmpreendimento, numeroCurto, termosDeBusca, textoEntrega,
+  unidadeCombina,
+} from '../utils/disponibilidade.js';
 
 const formatarReais = (n) =>
   typeof n === 'number'
@@ -24,6 +27,7 @@ const COLUNAS = [
   { key: 'qtos', label: 'Qtos', larg: 76, align: 'center', campo: 'num_quartos', get: (u) => u.num_quartos ?? '—' },
   { key: 'suites', label: 'Suítes', larg: 70, align: 'center', campo: 'num_suites', get: (u) => u.num_suites ?? '—' },
   { key: 'vagas', label: 'Vagas', larg: 70, align: 'center', campo: 'vagas', get: (u) => u.vagas ?? '—' },
+  { key: 'entrega', label: 'Entrega', larg: 100, align: 'center', campo: 'entrega', get: (u) => (u.entrega ? textoEntrega(u.entrega) : '—') },
   { key: 'status', label: 'Status', larg: 150, sempre: true, get: (u) => <Selo status={u.categoria_status} texto={u.status} /> },
   { key: 'final', label: 'Valor final', larg: 130, align: 'right', campo: 'valor_final_kit', get: (u) => formatarReais(u.valor_final_kit) },
   { key: 'aval', label: 'Aval. banco', larg: 130, align: 'right', campo: 'valor_aval_bancaria', get: (u) => formatarReais(u.valor_aval_bancaria) },
@@ -48,36 +52,16 @@ const ORDEM_STATUS = ['disponivel', 'reservada', 'vendida', 'quitada', 'bloquead
 
 // Tabela de disponibilidade (espelho de vendas) ao vivo do Bora Vender.
 // Usa o token guardado no servidor; se não houver, orienta a cadastrar.
-// Liga o empreendimento do catálogo (?emp=Nome, vindo da página do empreendimento) ao do Bora Vender:
-// primeiro pelo nome igual; senão, por um nome cujas palavras contêm as do outro ("Direcional Viva Vida
-// Maracanaú" ↔ "Viva Vida Maracanau"), se só houver um. Sem acento, caixa e "s" do plural ("Sabiás" ↔ "Sabiá").
-const palavras = (texto) => ` ${normalizar(texto).split(/[^a-z0-9]+/).filter(Boolean).map((p) => p.replace(/s$/, '')).join(' ')} `;
-// Nomes do catálogo que no Bora Vender são diferentes demais para ligar sozinhos: catálogo → Bora Vender.
-const NOMES_NO_BORA_VENDER = {
-  'VIVA NOVA CAUCAIA': 'Direcional Vida Nova Caucaia',
-};
-const nomeNoBoraVender = Object.fromEntries(
-  Object.entries(NOMES_NO_BORA_VENDER).map(([catalogo, bv]) => [palavras(catalogo), bv]),
-);
-
-function acharPorNome(lista, nome) {
-  const alvo = palavras(nomeNoBoraVender[palavras(nome)] ?? nome);
-  if (!alvo.trim()) return null;
-  const igual = lista.find((e) => palavras(e.nome) === alvo);
-  if (igual) return igual;
-  const parecidos = lista.filter((e) => {
-    const outro = palavras(e.nome);
-    return outro.includes(alvo) || alvo.includes(outro);
-  });
-  return parecidos.length === 1 ? parecidos[0] : null;
-}
-
 export default function Disponibilidade() {
-  const { site } = useDados();
+  const { site, empreendimentos: catalogo } = useDados();
   const [params] = useSearchParams();
   const nomeVindo = params.get('emp') || '';
-  const [empreendimentos, setEmpreendimentos] = useState([]);
+  const [todosEmpreendimentos, setEmpreendimentos] = useState([]);
+  // Só os que o admin deixou aparecer (Admin → Disponibilidade).
+  const empreendimentos = useMemo(() => empreendimentosVisiveis(todosEmpreendimentos, site), [todosEmpreendimentos, site]);
+  const entregaDe = (e) => entregaDoEmpreendimento(e, site, catalogo);
   const [selecionado, setSelecionado] = useState('');
+  const escolhido = empreendimentos.find((e) => String(e.id) === selecionado);
   const [disp, setDisp] = useState(null);
   const [erro, setErro] = useState(null);
   const [carregando, setCarregando] = useState(true);
@@ -187,6 +171,7 @@ export default function Disponibilidade() {
             selecionado={selecionado}
             onEscolher={setSelecionado}
             textoInicial={nomeVindo}
+            entregaDe={entregaDe}
           />
         )
       )}
@@ -198,6 +183,8 @@ export default function Disponibilidade() {
             : 'Pesquise e escolha um empreendimento para ver a disponibilidade.'}
         </p>
       )}
+
+      {escolhido && <EntregaPrevista entrega={entregaDe(escolhido)} />}
 
       {selecionado && !disp && !erro && <p className="disp__aviso">Carregando disponibilidade…</p>}
 
@@ -279,7 +266,16 @@ const rotuloEmp = (e) => (e.bairro ? `${e.nome} — ${e.bairro}` : e.nome);
 
 // Campo de busca com sugestões: digite parte do nome ou do bairro (sem precisar de acento).
 // Setas ↑/↓ navegam, Enter escolhe, Esc fecha.
-function BuscaEmpreendimento({ empreendimentos, selecionado, onEscolher, textoInicial = '' }) {
+function EntregaPrevista({ entrega }) {
+  if (!entrega) return null;
+  return (
+    <p className="disp__entrega">
+      <Icon name="key" size={16} /> Entrega prevista: <strong>{textoEntrega(entrega.texto)}</strong>
+    </p>
+  );
+}
+
+function BuscaEmpreendimento({ empreendimentos, selecionado, onEscolher, textoInicial = '', entregaDe = () => null }) {
   const escolhido = empreendimentos.find((e) => String(e.id) === String(selecionado));
   const [texto, setTexto] = useState(escolhido ? rotuloEmp(escolhido) : textoInicial);
   const [aberto, setAberto] = useState(false);
@@ -373,7 +369,9 @@ function BuscaEmpreendimento({ empreendimentos, selecionado, onEscolher, textoIn
                   onClick={() => escolher(e)}
                 >
                   <strong>{e.nome}</strong>
-                  {e.bairro && <small>{e.bairro}</small>}
+                  {(e.bairro || entregaDe(e)) && (
+                    <small>{[e.bairro, entregaDe(e) && `Entrega ${textoEntrega(entregaDe(e).texto)}`].filter(Boolean).join(' · ')}</small>
+                  )}
                 </li>
               ))
             )}
@@ -637,6 +635,7 @@ function DetalhesUnidade({ u, onFechar }) {
     ['Quartos', u.num_quartos],
     ['Suítes', u.num_suites || null],
     ['Vagas', u.vagas || null],
+    ['Entrega', u.entrega ? textoEntrega(u.entrega) : null],
     ['Valor final', u.valor_final_kit != null ? formatarReais(u.valor_final_kit) : null],
     ['Avaliação do banco', u.valor_aval_bancaria != null ? formatarReais(u.valor_aval_bancaria) : null],
     ['Volta ao Caixa', u.folga_volta_caixa != null ? formatarReais(u.folga_volta_caixa) : null],

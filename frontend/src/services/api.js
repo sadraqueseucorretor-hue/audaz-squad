@@ -83,6 +83,9 @@ export const salvarConfigSite = (dados) => put('/catalogo/config/site', dados);
 // ---- integração Bora Vender (token guardado no servidor) ----
 export const salvarTokenBoraVender = (token) => put('/integracao/bora-vender/token', { token });
 export const statusTokenBoraVender = () => get('/integracao/bora-vender/token/status', true);
+/** Diagnóstico do admin: os campos que o Bora Vender envia (empreendimento e, se pedido, uma unidade). */
+export const camposBoraVender = (idEmpreendimento) =>
+  get(`/integracao/bora-vender/campos${idEmpreendimento ? `?empreendimento_id=${encodeURIComponent(idEmpreendimento)}` : ''}`, true);
 
 // ---- Bora Vender ao vivo (usa o token guardado no servidor) ----
 export const listarEmpreendimentosBV = ({ somenteDisponiveis = false } = {}) =>

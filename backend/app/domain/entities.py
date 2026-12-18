@@ -26,6 +26,7 @@ class Empreendimento:
     uf: str | None = None
     cep: str | None = None
     numero_unidades: int | None = None
+    entrega: str | None = None  # previsão de entrega ("2027-06-30" ou o texto que o Bora Vender mandar)
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -58,6 +59,7 @@ class Unidade:
     valor_aval_bancaria: Dinheiro | None = None   # avaliação da unidade pelo banco
     folga_volta_caixa: Dinheiro | None = None     # desconto opcional do corretor (Volta ao Caixa)
     ba_unidade: Dinheiro | None = None            # desconto que a unidade já possui
+    entrega: str | None = None                    # previsão de entrega do produto/unidade, se vier
 
     def __post_init__(self) -> None:
         if not self.id:

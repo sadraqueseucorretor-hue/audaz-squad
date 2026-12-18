@@ -88,3 +88,15 @@ def test_dinheiro_formata_em_reais():
     disp = mapear_disponibilidade("emp-1", carregar())
     u = {x.id: x for x in disp.unidades}["u-001"]
     assert u.valor.formatar() == "R$ 219.900,00"
+
+
+def test_previsao_de_entrega_por_nome_de_campo():
+    from app.infrastructure.bora_vender.mapper import achar_entrega, mapear_empreendimento
+
+    assert achar_entrega({"dataPrevisaoEntrega": "2027-06-30T00:00:00Z"}) == "2027-06-30"
+    assert achar_entrega({"previsao_entrega": "Jun/2027"}) == "Jun/2027"
+    # "entrega" tem prioridade sobre habite-se
+    assert achar_entrega({"dataHabiteSe": "2027-01-10", "dataEntrega": "2027-03-01"}) == "2027-03-01"
+    assert achar_entrega({"nomeEmpreendimento": "X", "dataAlteracao": "2026-01-01"}) is None
+    emp = mapear_empreendimento({"idEmpreendimentoSales": "1", "nomeEmpreendimento": "A", "dataEntrega": "2028-12-31"})
+    assert emp.entrega == "2028-12-31"

@@ -32,6 +32,7 @@ class EmpreendimentoOut(BaseModel):
     uf: str | None = None
     cep: str | None = None
     numero_unidades: int | None = None
+    entrega: str | None = None
 
     @classmethod
     def de(cls, e: Empreendimento) -> "EmpreendimentoOut":
@@ -45,6 +46,7 @@ class EmpreendimentoOut(BaseModel):
             uf=e.uf,
             cep=e.cep,
             numero_unidades=e.numero_unidades,
+            entrega=e.entrega,
         )
 
 
@@ -76,6 +78,7 @@ class UnidadeOut(BaseModel):
     folga_volta_caixa_formatado: str | None = None
     ba_unidade: float | None = None
     ba_unidade_formatado: str | None = None
+    entrega: str | None = None
 
     @classmethod
     def de(cls, u: Unidade) -> "UnidadeOut":
@@ -106,6 +109,7 @@ class UnidadeOut(BaseModel):
             folga_volta_caixa_formatado=_fmt(u.folga_volta_caixa),
             ba_unidade=_num(u.ba_unidade),
             ba_unidade_formatado=_fmt(u.ba_unidade),
+            entrega=u.entrega,
         )
 
 

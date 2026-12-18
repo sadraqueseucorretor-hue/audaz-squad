@@ -39,6 +39,29 @@ def _data(valor: Any) -> datetime | None:
         return None
 
 
+# Nomes de campo que indicam a previsão de entrega. O Bora Vender não documenta o nome exato,
+# então procuramos pelo significado (ex.: dataEntrega, previsaoEntrega, dataHabiteSe…).
+_PISTAS_ENTREGA = ("entrega", "habite", "conclusaoobra", "terminoobra", "fimobra")
+
+
+def achar_entrega(dado: dict[str, Any]) -> str | None:
+    """Previsão de entrega: data ISO (AAAA-MM-DD) quando der para ler; senão o texto como veio."""
+    candidatos = []
+    for chave, valor in dado.items():
+        nome = "".join(ch for ch in str(chave).lower() if ch.isalnum())
+        for prioridade, pista in enumerate(_PISTAS_ENTREGA):
+            if pista in nome and not isinstance(valor, (dict, list, bool)):
+                texto = _texto(valor)
+                if texto:
+                    candidatos.append((prioridade, texto))
+                break
+    if not candidatos:
+        return None
+    texto = min(candidatos, key=lambda c: c[0])[1]
+    data = _data(texto)
+    return data.date().isoformat() if data else texto
+
+
 def mapear_empreendimento(dado: dict[str, Any]) -> Empreendimento:
     """Mapeia um item do endpoint /empreendimento/obter."""
     return Empreendimento(
@@ -51,6 +74,7 @@ def mapear_empreendimento(dado: dict[str, Any]) -> Empreendimento:
         uf=_texto(dado.get("ufObra")) or _texto(dado.get("regional")),
         cep=_texto(dado.get("cepObra")) or _texto(dado.get("cep")),
         numero_unidades=_inteiro(dado.get("numeroDeUnidades")),
+        entrega=achar_entrega(dado),
     )
 
 
@@ -81,6 +105,7 @@ def mapear_unidade(dado: dict[str, Any], *, bloco: str | None, valor_andar: Any)
         valor_aval_bancaria=_dinheiro_opt(dado.get("valorAvalBancaria")),
         folga_volta_caixa=_dinheiro_opt(dado.get("folgaVoltaCaixa")),
         ba_unidade=_dinheiro_opt(dado.get("baUnidade")),
+        entrega=achar_entrega(dado),
     )
 
 
