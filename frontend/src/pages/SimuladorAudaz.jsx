@@ -255,7 +255,7 @@ export default function SimuladorAudaz() {
   const comEscalonado = !config.mostrarLinear || Boolean(s.verEscalonado);
   const alternarEscalonado = () => setS((x) => ({ ...x, verEscalonado: !x.verEscalonado }));
   // Mesma análise do painel de risco, para o resumo compartilhado.
-  const outrasParcelas = lerNumero(s.risco?.outrasParcelas);
+  const outrasParcelas = 0; // campo retirado: outras parcelas do cliente não entram mais na análise
   const analise = useMemo(() => {
     const a = analisarRisco(r, { ranking: s.ranking, renda: lido.renda, parcelaFinanciamento: lido.parcelaFinanciamento, outrasParcelas }, configRisco);
     const v = comEscalonado ? a : focoNoLinear(a);
@@ -366,7 +366,6 @@ export default function SimuladorAudaz() {
           <Dinheiro rotulo={obrig(config, 'renda', 'Renda bruta mensal')} valor={s.renda} onChange={muda('renda')} />
           <Campo rotulo="Data da simulação"><input type="date" value={s.dataSimulacao} onChange={muda('dataSimulacao')} /></Campo>
           <Dinheiro rotulo={obrig(config, 'parcelaFinanciamento', 'Parcela do financiamento')} valor={s.parcelaFinanciamento} onChange={muda('parcelaFinanciamento')} />
-          <Dinheiro rotulo="Outras parcelas mensais do cliente" valor={s.risco?.outrasParcelas || ''} onChange={(e) => setS((x) => ({ ...x, risco: { ...x.risco, outrasParcelas: e.target.value } }))} />
           {config.camposAdicionais.map((c) => (
             <Campo key={c.id} rotulo={`${c.rotulo}${c.obrigatorio ? ' *' : ''}`}>
               <input value={s.extras?.[c.id] || ''} onChange={(e) => setS((x) => ({ ...x, extras: { ...x.extras, [c.id]: e.target.value } }))} />
@@ -599,6 +598,21 @@ export default function SimuladorAudaz() {
       </Bloco>
     ),
   };
+  // Painel "Resumo da proposta": o mesmo na tela e no PDF.
+  const propsPainel = {
+    s, r, lido, ok, problemas: [...r.problemas, ...bloqueios], config,
+    rotuloRanking: configRisco.politicas[s.ranking]?.rotulo,
+    foto: fotoDoEmpreendimento,
+    entregaTexto,
+    analise,
+    comEscalonado,
+    onAlternarEscalonado: alternarEscalonado,
+    onFaixas: muda('faixas'),
+    sugestao: sugestaoSinal,
+    rotuloAto: rotuloSinal(config, 0),
+    onUsarSinal: usarSinal,
+    onDetalhes: () => { setVerRisco(true); setTimeout(() => document.getElementById('risco-titulo')?.scrollIntoView({ behavior: 'smooth' }), 50); },
+  };
   const ordem = config.ordemSecoes;
   const nFluxos = ordem.length + 1;
 
@@ -649,20 +663,7 @@ export default function SimuladorAudaz() {
           </div>
 
           <aside id="sim-resultado" className="sim__resultado" aria-live="polite">
-            <PainelResumo
-              s={s} r={r} lido={lido} ok={ok} problemas={[...r.problemas, ...bloqueios]} config={config}
-              rotuloRanking={configRisco.politicas[s.ranking]?.rotulo}
-              foto={fotoDoEmpreendimento}
-              entregaTexto={entregaTexto}
-              analise={analise}
-              comEscalonado={comEscalonado}
-              onAlternarEscalonado={alternarEscalonado}
-              onFaixas={muda('faixas')}
-              sugestao={sugestaoSinal}
-              rotuloAto={rotuloSinal(config, 0)}
-              onUsarSinal={usarSinal}
-              onDetalhes={() => { setVerRisco(true); setTimeout(() => document.getElementById('risco-titulo')?.scrollIntoView({ behavior: 'smooth' }), 50); }}
-            />
+            <PainelResumo {...propsPainel} />
 
             <div className="sim__card sim__salvar">
               <Campo rotulo="Nome da simulação"><input value={s.nome} onChange={muda('nome')} placeholder="ex.: Maria · BL-03 401" /></Campo>
@@ -683,7 +684,7 @@ export default function SimuladorAudaz() {
         {verRisco && <AnaliseRisco
           r={r}
           cliente={{ ranking: s.ranking, renda: lido.renda, parcelaFinanciamento: lido.parcelaFinanciamento }}
-          risco={{ outrasParcelas: '', referencia: {}, ...s.risco }}
+          risco={{ referencia: {}, ...s.risco, outrasParcelas: '' }}
           onRisco={(risco) => setS((x) => ({ ...x, risco }))}
           config={configRisco}
           lerNumero={lerNumero}
@@ -732,7 +733,7 @@ export default function SimuladorAudaz() {
         ) : <><span>Faltam dados</span><small>{[...r.problemas, ...bloqueios][0]}</small></>}
       </button>
 
-      {ok && <Impressao s={s} r={r} lido={lido} config={config} comEscalonado={comEscalonado} />}
+      {ok && <Impressao s={s} painel={propsPainel} />}
 
       {compartilhando && (
         <CompartilharPlano atualizado={compartilhando.atualizado} gerar={gerarLink} textoCom={textoDoPlano} onFechar={fecharCompartilhar} />
@@ -895,51 +896,22 @@ function Comparacao({ registros, config }) {
   );
 }
 
-// Versão para o PDF (Gerar PDF → imprimir/salvar): só aparece na impressão.
-function Impressao({ s, r, lido, config, comEscalonado }) {
+// Versão para o PDF (Gerar PDF → imprimir/salvar): o mesmo painel "Resumo da proposta" da tela,
+// sem os botões. Só aparece na impressão.
+function Impressao({ s, painel }) {
+  const hoje = new Date().toLocaleDateString('pt-BR');
   return (
     <div className="sim-pdf">
       <header>
         <div>
           {/* Enquanto a regra não for homologada, o PDF não pode parecer definitivo. */}
-          <small>Proposta · Crédito Associativo · Prévia (cálculo em validação)</small>
-          <h1>{s.empreendimento || 'Simulação'}</h1>
-          <p>{[s.cliente && `Cliente: ${s.cliente}`, s.unidade && `Unidade: ${s.unidade}`, s.tipologia, s.area && `${s.area} m²`, s.entregaData && `Entrega ${textoEntrega(s.entregaData)}`].filter(Boolean).join(' · ')}</p>
+          <small>Proposta · Prévia (cálculo em validação) · {hoje}</small>
+          <h1>{s.cliente ? `Proposta de ${s.cliente}` : 'Proposta'}</h1>
         </div>
         <b>AUDAZ<span>SQUAD</span></b>
       </header>
-      <section className="sim-pdf__cards">
-        <div><span>Valor final da unidade</span><b>{brl(lido.descontos.valorFinal)}</b></div>
-        <div><span>Entrada</span><b>{brl(r.composicao.entrada)}</b></div>
-        {config.mostrarLinear
-          ? <div className="destaque"><span>Parcelas</span><b>{r.quantidadeParcelas}× {brl(r.linear.parcela)}</b></div>
-          : <div className="destaque"><span>Parcelas (escalonado)</span><b>{r.quantidadeParcelas}x a partir de {brl(r.escalonado.grupos[0]?.valor)}</b></div>}
-      </section>
-      <h2>Valor da unidade</h2>
-      <table><tbody>
-        <tr><td>Valor original</td><td>{brl(lido.valorOriginal)}</td></tr>
-        {lido.descontos.linhas.filter((l) => l.valor).map((l) => <tr key={l.id}><td>{l.rotulo}{l.descricao ? ` · ${l.descricao}` : ''}</td><td>− {brl(l.valor)}</td></tr>)}
-        <tr className="forte"><td>Valor final da unidade</td><td>{brl(lido.descontos.valorFinal)}</td></tr>
-      </tbody></table>
-      <h2>Composição</h2>
-      <table><tbody>
-        {lido.recursos.linhas.filter((l) => l.valor).map((l) => <tr key={l.id}><td>{l.rotulo}</td><td>− {brl(l.valor)}</td></tr>)}
-        <tr className="forte"><td>Entrada</td><td>{brl(r.composicao.entrada)}</td></tr>
-      </tbody></table>
-      <h2>Como fica a entrada</h2>
-      <table><tbody>
-        {r.sinais.map((x) => <tr key={x.rotulo}><td>{x.rotulo} · {dataBR(x.data)}</td><td>{brl(x.valor)}</td></tr>)}
-        {r.anuais.map((x) => <tr key={x.data}><td>Anual · {dataBR(x.data)}</td><td>{brl(x.valor)}</td></tr>)}
-        {config.mostrarLinear && <tr className="forte"><td>Mensais · {r.quantidadeParcelas}× a partir de {dataBR(r.datas.primeiraParcela)}</td><td>{brl(r.linear.parcela)}</td></tr>}
-        {config.mostrarLinear && <tr><td>Total em mensais</td><td>{brl(r.linear.total)}</td></tr>}
-      </tbody></table>
-      {comEscalonado && <>
-        <h2>Fluxo escalonado</h2>
-        <table><tbody>
-          {r.escalonado.grupos.map((g) => <tr key={g.de}><td>Parcelas {g.de} a {g.ate}</td><td>{brl(g.valor)}</td></tr>)}
-        </tbody></table>
-      </>}
-      <p className="sim-pdf__nota">Mensais corrigidas: {pct(r.taxas.pre)} a.m. até a entrega ({r.linear.parcelasPre} parcelas) e {pct(r.taxas.pos)} a.m. depois ({r.linear.parcelasPos} parcelas). Simulação estimada, sujeita a análise de crédito e às condições vigentes no fechamento.</p>
+      <PainelResumo {...painel} impressao />
+      <p className="sim-pdf__nota">Parcelas com correção de obra. Simulação estimada, sujeita a análise de crédito e às condições vigentes no fechamento. A análise de viabilidade não é aprovação de crédito.</p>
     </div>
   );
 }

@@ -51,7 +51,6 @@ export default function AnaliseRisco({ r, cliente, risco, onRisco, config, lerNu
           <div><dt>Ranking</dt><dd>{cliente.ranking ? config.politicas[cliente.ranking]?.rotulo : '—'}</dd></div>
           <div><dt>Renda bruta</dt><dd>{brl(cliente.renda)}</dd></div>
           <div><dt>Parcela do financiamento</dt><dd>{brl(cliente.parcelaFinanciamento)}</dd></div>
-          <div><dt>Outras parcelas</dt><dd>{brl(lerNumero(risco.outrasParcelas))}</dd></div>
         </dl>
         <a href="#secao-cliente" className="risco__editar">Editar em Dados do cliente</a>
       </div>

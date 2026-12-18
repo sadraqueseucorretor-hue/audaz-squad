@@ -572,3 +572,31 @@
 .pres__lista dd { font-size: 16px; color: var(--azul); }
 .pres__imovel ul { font-size: 14px; color: var(--texto); }
 .pres__passo small { font-size: 13px; }
+/* mais clareza no resumo */
+.pres__passo b { font-size: 15px; }
+.pres__passo > strong { font-size: 19px; }
+.pres__passo--final > strong, .pres__passo--entrada > strong { font-size: 23px; }
+.pres__lista dt small { display: block; font-size: 12px; color: var(--texto-suave); }
+.pres__lista-forte { padding: 8px 10px !important; margin: 2px -10px; border-radius: 8px; background: #eef3fb; border-bottom: 0 !important; }
+.pres__lista-forte dt { font-weight: 700; color: var(--azul) !important; }
+.pres__lista-forte dd { font-size: 17px !important; }
+.pres__ind small { white-space: normal; overflow: visible; font-size: 12px; line-height: 1.25; color: var(--texto); }
+.pres__ind b { font-size: 19px; }
+.pres__risco { align-items: start; }
+.pres__risco-tit { align-self: center; }
+
+/* PDF: o mesmo painel, sem botões, cores preservadas */
+@media print {
+  .sim-pdf .pres { box-shadow: none; border-color: #d9dde5; break-inside: auto; }
+  .sim-pdf .pres, .sim-pdf .pres * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sim-pdf .pres__corpo { gap: 8px; padding: 10px; }
+  .sim-pdf .pres__passo, .sim-pdf .pres__parc, .sim-pdf .pres__risco, .sim-pdf .rres__sinal { break-inside: avoid; }
+  .sim-pdf .pres__parc-grade { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sim-pdf .pres__risco { grid-template-columns: auto repeat(3, minmax(0, 1fr)); }
+  .sim-pdf .pres__imovel { grid-template-columns: 120px minmax(0, 1fr); }
+  .sim-pdf .pres__foto { height: 76px; }
+  .sim-pdf .pres__passo { padding: 7px 10px; }
+  .sim-pdf .pres__topo h2 { margin: 0; color: #fff; font-size: 18px; }
+  .sim-pdf .pres__topo p { color: #fff; }
+  .sim-pdf header { margin-bottom: 10px; }
+}
