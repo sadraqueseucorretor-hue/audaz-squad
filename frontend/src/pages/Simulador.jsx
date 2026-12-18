@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import PlanoModal from './PlanoModal.jsx';
@@ -62,6 +62,9 @@ export default function Simulador() {
             <button type="button" className="btn btn--ghost" onClick={() => setPlanoAberto(true)}>
               <Icon name="download" size={17} /> Gerar plano
             </button>
+            <Link className="simulador__audaz" to="/simulador/audaz">
+              <Icon name="calc" size={16} /> Novo: Simulador Audaz (em validação)
+            </Link>
           </div>
         ) : (
           <p className="vazio">O simulador ainda não foi configurado no painel.</p>

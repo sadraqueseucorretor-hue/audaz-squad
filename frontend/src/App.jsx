@@ -8,6 +8,7 @@ import Visualizador from './pages/Visualizador.jsx';
 const TabelaValores = lazy(() => import('./pages/TabelaValores.jsx'));
 const Disponibilidade = lazy(() => import('./pages/Disponibilidade.jsx'));
 const Simulador = lazy(() => import('./pages/Simulador.jsx'));
+const SimuladorAudaz = lazy(() => import('./pages/SimuladorAudaz.jsx'));
 const IloveAudaz = lazy(() => import('./pages/IloveAudaz.jsx'));
 const AdminGate = lazy(() => import('./pages/admin/AdminGate.jsx'));
 const AdminLista = lazy(() => import('./pages/admin/AdminLista.jsx'));
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/tabela-valores" element={<TabelaValores />} />
           <Route path="/disponibilidade" element={<Disponibilidade />} />
           <Route path="/simulador" element={<Simulador />} />
+          <Route path="/simulador/audaz" element={<SimuladorAudaz />} />
           <Route path="/ilove-audaz" element={<IloveAudaz />} />
           <Route path="/empreendimento/:slug/ver/:tipo/:indice" element={<Visualizador />} />
           <Route path="/admin" element={<AdminGate />}>
