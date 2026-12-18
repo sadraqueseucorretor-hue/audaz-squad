@@ -132,3 +132,26 @@ export function textoEntrega(texto) {
   const chave = chaveEntrega(t);
   return chave ? `${MESES_CURTOS[Math.floor(chave / 100) % 100 - 1]}/${Math.floor(chave / 10000)}` : t;
 }
+
+// ---------- Simulador Audaz: escolha da unidade ----------
+/** Unidades que podem ir para uma simulação: Disponível e Mirror. */
+export const ehEscolhivel = (u) => u?.categoria_status === 'disponivel' || normalizar(u?.status || '') === 'mirror';
+
+/**
+ * Meses entre o mês da simulação e o mês da entrega (simulação em dez/2026, entrega em ago/2027 → 8).
+ * Aceita "2027-08-31", "31/08/2027", "ago/2027"… Entrega já passada → 0. Sem data legível → null.
+ */
+export function mesesAteEntrega(entrega, dataSimulacao) {
+  const iso = /^(\d{4})-(\d{2})/.exec(String(entrega || ''));
+  let ano, mes;
+  if (iso) [ano, mes] = [Number(iso[1]), Number(iso[2])];
+  else {
+    if (/^\s*\d{4}\s*$/.test(String(entrega || ''))) return null; // só o ano não diz o mês
+    const chave = chaveEntrega(entrega);
+    if (!chave) return null;
+    [ano, mes] = [Math.floor(chave / 10000), Math.floor(chave / 100) % 100];
+  }
+  const sim = /^(\d{4})-(\d{2})/.exec(String(dataSimulacao || ''));
+  if (!sim) return null;
+  return Math.max(0, (ano * 12 + mes) - (Number(sim[1]) * 12 + Number(sim[2])));
+}

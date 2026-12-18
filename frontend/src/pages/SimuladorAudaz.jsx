@@ -2,6 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
+import BuscaEmpreendimento from '../components/BuscaEmpreendimento.jsx';
+import EscolherUnidade from '../components/EscolherUnidade.jsx';
+import { listarEmpreendimentosBV } from '../services/api.js';
+import {
+  acharPorNome, empreendimentosVisiveis, entregaDoEmpreendimento, mesesAteEntrega, textoEntrega,
+} from '../utils/disponibilidade.js';
 import { useDados } from '../context/DadosContext.jsx';
 import { tituloDaAba } from '../utils/tituloAba.js';
 import { simular, somarMeses } from '../utils/motorFinanceiro.js';
@@ -35,6 +41,8 @@ function simulacaoNova() {
   const dia15 = `${hoje.slice(0, 8)}15`;
   return {
     nome: '', cliente: '', empreendimento: '', unidade: '',
+    // Escolha pela disponibilidade (Bora Vender): ids e a data de entrega usada para os meses até a entrega.
+    empreendimentoId: '', unidadeId: '', entregaData: '',
     valorImovel: '', descontoComercial: '', descontoPromocional: '', subsidio: '', fgts: '',
     recursosProprios: '', financiamento: '', outros: [],
     sinais: [{ valor: '', data: hoje }],
@@ -87,10 +95,14 @@ function gravarSalvas(lista) {
 
 export default function SimuladorAudaz() {
   const navigate = useNavigate();
-  const { site } = useDados();
+  const { site, empreendimentos: catalogo } = useDados();
   const [params] = useSearchParams();
-  // Vindo da página de um empreendimento (?emp=Nome), já preenche o empreendimento.
-  const [s, setS] = useState(() => ({ ...simulacaoNova(), empreendimento: params.get('emp') || '' }));
+  const nomeVindo = params.get('emp') || '';
+  const [s, setS] = useState(simulacaoNova);
+  // Empreendimentos do Bora Vender (os que o admin deixou aparecer na Disponibilidade).
+  const [listaBV, setListaBV] = useState(null);
+  const [erroBV, setErroBV] = useState(false);
+  const [escolhendo, setEscolhendo] = useState(null); // empreendimento com a janela de unidades aberta
   const [idAtual, setIdAtual] = useState(null);
   const [salvas, setSalvas] = useState(lerSalvas);
   const [comparar, setComparar] = useState([]);
@@ -100,6 +112,50 @@ export default function SimuladorAudaz() {
   useEffect(() => {
     document.title = tituloDaAba(site, 'Simulador Audaz');
   }, [site]);
+
+  useEffect(() => {
+    listarEmpreendimentosBV().then(setListaBV).catch(() => setErroBV(true));
+  }, []);
+  const empreendimentos = useMemo(() => empreendimentosVisiveis(listaBV || [], site), [listaBV, site]);
+  const entregaDe = (e) => entregaDoEmpreendimento(e, site, catalogo);
+
+  // Vindo da página de um empreendimento (?emp=Nome): escolhe o empreendimento e já abre as unidades.
+  useEffect(() => {
+    if (!nomeVindo || !listaBV) return;
+    const achado = acharPorNome(empreendimentos, nomeVindo);
+    if (achado) escolherEmpreendimento(String(achado.id));
+    else setS((x) => ({ ...x, empreendimento: nomeVindo }));
+  }, [listaBV]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Meses até a entrega saem da data de entrega (da unidade ou do empreendimento) e da data da simulação.
+  useEffect(() => {
+    const meses = mesesAteEntrega(s.entregaData, s.dataSimulacao);
+    if (meses != null) setS((x) => (String(x.mesesAteEntrega) === String(meses) ? x : { ...x, mesesAteEntrega: String(meses) }));
+  }, [s.entregaData, s.dataSimulacao]);
+
+  function escolherEmpreendimento(id) {
+    const emp = empreendimentos.find((e) => String(e.id) === String(id));
+    if (!emp) return;
+    setS((x) => ({
+      ...x, empreendimentoId: String(emp.id), empreendimento: emp.nome, unidade: '', unidadeId: '',
+      entregaData: entregaDe(emp)?.texto || '',
+    }));
+    setEscolhendo(emp);
+  }
+  function escolherUnidade(u) {
+    setS((x) => ({
+      ...x,
+      unidadeId: String(u.id),
+      unidade: u.identificador,
+      valorImovel: typeof u.valor_final_kit === 'number'
+        ? u.valor_final_kit.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : x.valorImovel,
+      entregaData: u.entrega || x.entregaData,
+    }));
+    setEscolhendo(null);
+    setAviso(typeof u.valor_final_kit === 'number' ? '' : 'Essa unidade não tem valor final no Bora Vender: confira o valor do imóvel.');
+  }
+  const empEscolhido = empreendimentos.find((e) => String(e.id) === s.empreendimentoId);
 
   const r = useMemo(() => simular(paraMotor(s)), [s]);
   const muda = (campo) => (e) => setS((x) => ({ ...x, [campo]: e.target.value }));
@@ -170,13 +226,43 @@ export default function SimuladorAudaz() {
 
         <div className="sim__grade">
           <div className="sim__form">
-            <Bloco n={1} titulo="Dados do imóvel">
-              <div className="sim__campos">
+            <Bloco n={1} titulo="Dados do imóvel" ajuda="Escolha o empreendimento: abre a disponibilidade para escolher a unidade, que traz o valor final e a entrega.">
+              <div className="sim__campos sim__campos--imovel">
                 <Campo rotulo="Cliente"><input value={s.cliente} onChange={muda('cliente')} /></Campo>
-                <Campo rotulo="Empreendimento"><input value={s.empreendimento} onChange={muda('empreendimento')} /></Campo>
-                <Campo rotulo="Unidade"><input value={s.unidade} onChange={muda('unidade')} placeholder="ex.: BL-03 · 401" /></Campo>
+                {listaBV && !erroBV ? (
+                  <BuscaEmpreendimento
+                    id="sim-emp"
+                    empreendimentos={empreendimentos}
+                    selecionado={s.empreendimentoId}
+                    onEscolher={escolherEmpreendimento}
+                    textoInicial={s.empreendimento}
+                    entregaDe={entregaDe}
+                  />
+                ) : (
+                  <Campo rotulo="Empreendimento">
+                    <input value={s.empreendimento} onChange={muda('empreendimento')} placeholder={erroBV ? '' : 'Carregando empreendimentos…'} />
+                  </Campo>
+                )}
+                <div className="campo">
+                  <label htmlFor="sim-unidade">Unidade</label>
+                  <div className="sim__unidade">
+                    <input id="sim-unidade" value={s.unidade} onChange={(e) => setS((x) => ({ ...x, unidade: e.target.value, unidadeId: '' }))} placeholder="ex.: BL03-0401" />
+                    {empEscolhido && (
+                      <button type="button" className="btn btn--ghost" onClick={() => setEscolhendo(empEscolhido)}>
+                        <Icon name="grid" size={16} /> {s.unidadeId ? 'Trocar' : 'Escolher'}
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <Dinheiro rotulo="Valor do imóvel (venda)" valor={s.valorImovel} onChange={muda('valorImovel')} destaque />
               </div>
+              {s.entregaData && (
+                <p className="sim__entrega">
+                  <Icon name="key" size={15} /> Entrega {textoEntrega(s.entregaData)}
+                  {s.unidadeId ? ' (da unidade)' : ' (do empreendimento)'}
+                  {mesesAteEntrega(s.entregaData, s.dataSimulacao) != null && ` · ${mesesAteEntrega(s.entregaData, s.dataSimulacao)} meses a partir da simulação`}
+                </p>
+              )}
             </Bloco>
 
             <Bloco n={2} titulo="Composição financeira" ajuda="Tudo o que abate do valor do imóvel. A entrada é o que sobra.">
@@ -231,7 +317,10 @@ export default function SimuladorAudaz() {
                   <Campo rotulo="Quantidade de parcelas"><input inputMode="numeric" value={s.prazoPersonalizado} onChange={muda('prazoPersonalizado')} /></Campo>
                 )}
                 <Campo rotulo="1ª parcela"><input type="date" value={s.primeiroVencimento} onChange={muda('primeiroVencimento')} /></Campo>
-                <Campo rotulo="Entrega em (meses)"><input inputMode="numeric" value={s.mesesAteEntrega} onChange={muda('mesesAteEntrega')} placeholder="ex.: 8" /></Campo>
+                <Campo rotulo="Entrega em (meses)">
+                  <input inputMode="numeric" value={s.mesesAteEntrega} onChange={muda('mesesAteEntrega')} placeholder="ex.: 8" />
+                  {s.entregaData && mesesAteEntrega(s.entregaData, s.dataSimulacao) != null && <small>pela entrega {textoEntrega(s.entregaData)}</small>}
+                </Campo>
               </div>
               {r.ok && (
                 <ul className="sim__fatos">
@@ -352,6 +441,15 @@ export default function SimuladorAudaz() {
       </button>
 
       {r.ok && <Impressao s={s} r={r} />}
+
+      {escolhendo && (
+        <EscolherUnidade
+          emp={escolhendo}
+          entregaEmp={entregaDe(escolhendo)?.texto}
+          onEscolher={escolherUnidade}
+          onFechar={() => setEscolhendo(null)}
+        />
+      )}
     </div>
   );
 }

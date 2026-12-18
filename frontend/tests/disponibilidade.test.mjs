@@ -57,3 +57,17 @@ test('entrega: admin > Bora Vender > catálogo do Audaz', async () => {
   assert.equal(textoEntrega('2028'), '2028');
   assert.equal(textoEntrega('a definir'), 'a definir');
 });
+
+test('simulador: unidades escolhíveis e meses até a entrega', async () => {
+  const { ehEscolhivel, mesesAteEntrega } = await import('../src/utils/disponibilidade.js');
+  assert.ok(ehEscolhivel({ categoria_status: 'disponivel', status: 'Disponível' }));
+  assert.ok(ehEscolhivel({ categoria_status: 'outro', status: 'Mirror' }));
+  assert.ok(!ehEscolhivel({ categoria_status: 'vendida', status: 'Vendida' }));
+  assert.ok(!ehEscolhivel({ categoria_status: 'outro', status: 'Fora de venda' }));
+  assert.equal(mesesAteEntrega('2027-08-31', '2026-12-17'), 8);
+  assert.equal(mesesAteEntrega('31/05/2029', '2026-12-17'), 29);
+  assert.equal(mesesAteEntrega('jun/2027', '2026-12-17'), 6);
+  assert.equal(mesesAteEntrega('13/10/2017', '2026-12-17'), 0);
+  assert.equal(mesesAteEntrega('2028', '2026-12-17'), null);
+  assert.equal(mesesAteEntrega('', '2026-12-17'), null);
+});
