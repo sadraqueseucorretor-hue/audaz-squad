@@ -560,3 +560,15 @@
   .sim__form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .sim__form > #secao-cliente, .sim__form > #secao-imovel { grid-column: 1 / -1; }
 }
+/* detalhes do resumo maiores e mais legíveis para o cliente */
+.pres__rec ul { gap: 8px; margin-top: 10px; font-size: 15px; }
+.pres__rec li { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; }
+.pres__rec li .icon { width: 17px; height: 17px; }
+.pres__rec li em { font-weight: 700; color: var(--texto); }
+.pres__lista { gap: 10px; }
+.pres__lista div { font-size: 15px; align-items: baseline; padding-bottom: 8px; border-bottom: 1px dashed var(--borda); }
+.pres__lista div:last-child { border-bottom: 0; padding-bottom: 0; }
+.pres__lista dt { color: var(--texto); }
+.pres__lista dd { font-size: 16px; color: var(--azul); }
+.pres__imovel ul { font-size: 14px; color: var(--texto); }
+.pres__passo small { font-size: 13px; }
