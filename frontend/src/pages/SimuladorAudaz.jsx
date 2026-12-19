@@ -9,6 +9,7 @@ import PoliticasRanking from '../components/PoliticasRanking.jsx';
 import PainelResumo from '../components/PainelResumo.jsx';
 import CompartilharPlano from '../components/CompartilharPlano.jsx';
 import PropostaPDF from '../components/PropostaPDF.jsx';
+import TabelaNoSimulador from '../components/TabelaNoSimulador.jsx';
 import { abrirPlano, compartilharPlano, listarEmpreendimentosBV } from '../services/api.js';
 import { linkDoPlano, resumoDoPlano } from '../utils/compartilhar.js';
 import { sinalNecessario } from '../utils/sinalNecessario.js';
@@ -146,6 +147,8 @@ export default function SimuladorAudaz() {
   const [ultimo, setUltimo] = useState(null); // última versão compartilhada: { token, versao, link, json }
   const [previa, setPrevia] = useState(false); // pré-visualização da proposta em PDF
   const fecharPrevia = useCallback(() => setPrevia(false), []);
+  const [verTabela, setVerTabela] = useState(false); // painel lateral com a Tabela de valores
+  const fecharTabela = useCallback(() => setVerTabela(false), []);
 
   useEffect(() => {
     document.title = tituloDaAba(site, 'Simulador Audaz');
@@ -243,11 +246,13 @@ export default function SimuladorAudaz() {
   }
   const empEscolhido = empreendimentos.find((e) => String(e.id) === s.empreendimentoId);
   // Foto do empreendimento para o resumo: vem do catálogo do Audaz (mesmo nome do Bora Vender).
-  const fotoDoEmpreendimento = useMemo(() => {
-    if (!s.empreendimento) return null;
-    const c = catalogoDoBoraVender({ nome: s.empreendimento }, catalogo || []);
-    return c ? (c.banner || fotosDo(c)[0] || null) : null;
-  }, [s.empreendimento, catalogo]);
+  const doCatalogo = useMemo(
+    () => (s.empreendimento ? catalogoDoBoraVender({ nome: s.empreendimento }, catalogo || []) : null),
+    [s.empreendimento, catalogo],
+  );
+  const fotoDoEmpreendimento = doCatalogo ? (doCatalogo.banner || fotosDo(doCatalogo)[0] || null) : null;
+  // Tabela de valores: pelo empreendimento do catálogo (nome e construtora); sem ele, pelo nome digitado.
+  const empDaTabela = useMemo(() => doCatalogo || (s.empreendimento ? { nome: s.empreendimento } : null), [doCatalogo, s.empreendimento]);
 
   const lido = useMemo(() => lerProposta(s, config), [s, config]);
   const r = useMemo(() => simular(lido.motor), [lido]);
@@ -414,6 +419,11 @@ export default function SimuladorAudaz() {
                 </button>
               )}
             </div>
+            {s.empreendimento && (
+              <button type="button" className="sim__link sim__ver-tabela" onClick={() => setVerTabela(true)}>
+                <Icon name="table" size={15} /> Ver a tabela de valores deste empreendimento
+              </button>
+            )}
           </div>
         </div>
         <div className="sim__campos">
@@ -621,7 +631,7 @@ export default function SimuladorAudaz() {
   const nFluxos = ordem.length + 1;
 
   return (
-    <div className="sim">
+    <div className={`sim${verTabela ? ' sim--com-tabela' : ''}`}>
       <header className="sim__topo">
         <div className="container sim__topo-in">
           <button type="button" className="btn-icone" onClick={voltar} aria-label="Voltar"><Icon name="arrowLeft" /></button>
@@ -635,6 +645,9 @@ export default function SimuladorAudaz() {
               <Icon name="share" size={17} /> <span className="sim__rotulo">{origem && alterado ? 'Compartilhar plano atualizado' : 'Compartilhar plano'}</span>
             </button>
           )}
+          <button type="button" className={`visor__botao visor__botao--claro${verTabela ? ' ativo' : ''}`} onClick={() => setVerTabela((v) => !v)} aria-pressed={verTabela} title="Tabela de valores">
+            <Icon name="table" size={17} /> <span className="sim__rotulo">Tabela</span>
+          </button>
           <button type="button" className="visor__botao visor__botao--claro" onClick={nova}><Icon name="refresh" size={17} /> <span className="sim__rotulo">Nova</span></button>
           <button type="button" className="visor__botao" onClick={() => setPrevia(true)} disabled={!ok || faltam.length > 0} title={faltam.length ? `Falta: ${faltam.join(', ')}` : undefined}><Icon name="download" size={17} /> <span className="sim__rotulo">Gerar PDF</span></button>
         </div>
@@ -746,6 +759,8 @@ export default function SimuladorAudaz() {
           aberta={previa} onFechar={fecharPrevia}
         />
       )}
+
+      {verTabela && <TabelaNoSimulador emp={empDaTabela} site={site} onFechar={fecharTabela} />}
 
       {compartilhando && (
         <CompartilharPlano atualizado={compartilhando.atualizado} gerar={gerarLink} textoCom={textoDoPlano} onFechar={fecharCompartilhar} />

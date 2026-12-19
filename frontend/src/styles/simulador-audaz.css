@@ -598,3 +598,45 @@
   .pres__totais > div + div { padding-left: 0; border-left: 0; }
 }
 
+
+/* ---------- Tabela de valores ao lado do simulador ---------- */
+.sim { --sim-tab: min(46vw, 780px); }
+.sim__topo .visor__botao.ativo { background: #fff; color: var(--azul); }
+.sim__ver-tabela { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 13px; color: var(--azul); }
+.sim-tab { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column; width: var(--sim-tab); background: var(--superficie); border-left: 1px solid var(--borda); box-shadow: -8px 0 30px rgba(2, 15, 35, 0.18); }
+.sim-tab--larga { --sim-tab: min(64vw, 1100px); width: var(--sim-tab); }
+.sim-tab__topo { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--azul); color: #fff; }
+.sim-tab__icone { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); flex-shrink: 0; }
+.sim-tab__tit { display: grid; flex: 1; min-width: 0; }
+.sim-tab__tit strong { font-family: var(--fonte-titulo); font-size: 15px; }
+.sim-tab__tit span { font-size: 12px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sim-tab__botao { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer; }
+.sim-tab__botao:hover { background: rgba(255, 255, 255, 0.24); }
+.sim-tab__barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; border-bottom: 1px solid var(--borda); font-size: 13px; color: var(--azul); }
+.sim-tab__barra select { flex: 1 1 220px; min-height: 36px; padding: 0 8px; border: 1px solid var(--borda); border-radius: 8px; font: inherit; font-size: 14px; color: var(--texto); background: var(--superficie); }
+.sim-tab__barra .sim__link { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.sim-tab__conteudo { position: relative; flex: 1; min-height: 0; background: #525659; }
+.sim-tab__frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
+.sim-tab__carregando { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; color: #fff; font-size: 14px; }
+.sim-tab__carregando .visor__spinner { width: 26px; height: 26px; }
+.sim-tab__aviso { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; background: var(--gelo); color: var(--azul); text-align: center; }
+.sim-tab__aviso p { margin: 0; max-width: 360px; color: var(--texto-suave); font-size: 14px; }
+.sim-tab__rodape { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 8px; border-top: 1px solid var(--borda); font-size: 12px; font-weight: 600; color: var(--azul); }
+/* tela larga: o simulador encolhe para a tabela caber ao lado, sem cobrir o formulário */
+@media (min-width: 1100px) {
+  .sim--com-tabela { padding-right: var(--sim-tab); }
+  .sim--com-tabela:has(.sim-tab--larga) { --sim-tab: min(64vw, 1100px); }
+}
+/* com a tabela aberta, o espaço que sobra não comporta formulário + resumo lado a lado: o resumo desce */
+@media (min-width: 1100px) and (max-width: 1799px) {
+  .sim--com-tabela .sim__grade { grid-template-columns: minmax(0, 1fr); }
+  .sim--com-tabela .sim__resultado { position: static; max-height: none; overflow: visible; }
+}
+/* topo mais estreito com a tabela aberta: botões só com ícone */
+@media (min-width: 1100px) and (max-width: 1599px) {
+  .sim--com-tabela .sim__topo .sim__rotulo, .sim--com-tabela .sim__titulo span { display: none; }
+}
+@media (max-width: 1099px) {
+  .sim-tab { width: 100%; }
+  .sim-tab__so-largo { display: none; }
+}
