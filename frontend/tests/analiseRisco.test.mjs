@@ -124,3 +124,21 @@ test('dados insuficientes: sem ranking, renda ou parcela do banco não conclui',
   assert.equal(ind(r, 'total').situacao, 'sem_dados');
   assert.equal(analisarRisco({ ok: false }, { ranking: 'ouro', renda: 2000 }).resumo, 'incompleta');
 });
+
+test('anuais (balões) não alteram o pró-soluto', async () => {
+  const { simular } = await import('../src/utils/motorFinanceiro.js');
+  const base = {
+    valorImovel: 237600, abatimentos: [{ rotulo: 'Desconto', valor: 27000, desconto: true }, { rotulo: 'Financiamento bancário', valor: 150000, tipo: 'financiamento' }],
+    sinais: [{ valor: 1000, data: '2026-12-18' }], quantidadeParcelas: 84, dataSimulacao: '2026-12-18',
+    primeiroVencimento: '2027-01-15', mesesAteEntrega: 30, taxas: { pre: 0.005, pos: 0.015 }, faixasEscalonado: 4,
+  };
+  const cliente = { ranking: 'ouro', renda: 3000, parcelaFinanciamento: 700 };
+  const sem = simular(base);
+  const com = simular({ ...base, anuais: [{ valor: 3000, data: '2027-12-15' }, { valor: 3000, data: '2028-12-15' }] });
+  assert.ok(sem.ok && com.ok);
+  assert.ok(com.saldo < sem.saldo); // o balão abate o saldo parcelado…
+  const pSem = ind(analisarRisco(sem, cliente), 'proSoluto');
+  const pCom = ind(analisarRisco(com, cliente), 'proSoluto');
+  assert.equal(pCom.valor, pSem.valor); // …mas o pró-soluto é o mesmo
+  assert.ok(ind(analisarRisco(com, cliente), 'construtora').valor < ind(analisarRisco(sem, cliente), 'construtora').valor); // a parcela mensal cai
+});

@@ -4,7 +4,8 @@
 // Nenhum valor intermediário é arredondado: o arredondamento é só na apresentação (2 casas).
 //
 // Indicadores (fluxo linear):
-//   • Pró-soluto = saldo parcelado com a construtora ÷ base. A base padrão é
+//   • Pró-soluto = (saldo parcelado com a construtora + anuais) ÷ base. As anuais (balões) também são
+//     pró-soluto: entram de volta no numerador para não mudarem o indicador. A base padrão é
 //     valor final − descontos − sinais, que reproduz o simulador de referência
 //     (20.809,84 ÷ (237.600 − 27.000 − 1.000) = 9,928…% → 9,93%). Configurável no admin.
 //   • Comprometimento com a construtora = parcela mensal da construtora ÷ renda.
@@ -111,7 +112,10 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
   const sinalAto = financeiro?.sinais?.[0]?.valor || 0;
   const totalSinais = financeiro?.totalSinais || 0;
   const abateSinais = baseProSoluto === 'menos_sinais' ? totalSinais : baseProSoluto === 'menos_ato' ? sinalAto : 0;
-  const proSoluto = temProposta ? financeiro.saldo : null;
+  // anuais (balões) abatem o saldo parcelado, mas continuam sendo pró-soluto: não alteram o indicador
+  const totalAnuais = (financeiro?.anuais || []).reduce((s, x) => s + (Number(x.valor) || 0), 0);
+  const saldoParcelado = temProposta ? financeiro.saldo : null;
+  const proSoluto = temProposta ? financeiro.saldo + totalAnuais : null;
   const parcelaConstrutora = temProposta ? financeiro.linear.parcela : null;
   const prazo = temProposta ? financeiro.quantidadeParcelas : null;
   // pelo tipo do recurso (renomear no admin não muda a regra); sem tipo, pelo nome (simulações antigas)
@@ -137,9 +141,10 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
     proSoluto: indicador({
       chave: 'proSoluto',
       rotulo: 'Pró-soluto',
-      formula: `saldo parcelado com a construtora ÷ (${BASES_PRO_SOLUTO[baseProSoluto]})`,
+      formula: `${totalAnuais ? '(saldo parcelado + anuais)' : 'saldo parcelado com a construtora'} ÷ (${BASES_PRO_SOLUTO[baseProSoluto]})`,
       entradas: [
-        ['Saldo parcelado com a construtora', proSoluto],
+        ['Saldo parcelado com a construtora', saldoParcelado],
+        ...(totalAnuais ? [['Anuais (balões)', totalAnuais]] : []),
         ['Valor final do imóvel', valorImovel],
         ['Descontos', descontos],
         ...(baseProSoluto === 'menos_sinais' ? [['Sinais', totalSinais]] : baseProSoluto === 'menos_ato' ? [['Sinal no ato', sinalAto]] : []),
