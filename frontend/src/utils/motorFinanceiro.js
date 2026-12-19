@@ -78,6 +78,8 @@ export function fatoresAcumulados(ate, mesesAteEntrega, taxas) {
  *   valorImovel, abatimentos[{rotulo, valor}], sinais[{rotulo, valor, data}],
  *   quantidadeParcelas, primeiroVencimento, dataSimulacao, mesesAteEntrega (ex.: 8),
  *   taxas { pre, pos } (ao mês, ex.: 0.005), faixasEscalonado (ex.: 4)
+ *   sinalCom { valor, vezes } (opcional): valor em parcelas fixas (sem correção) a partir da data da 1ª
+ *   parcela; abate o saldo e as mensais (quantidadeParcelas) começam depois dele.
  * Retorna valores, cronograma com a memória de cálculo de cada parcela e a lista de problemas.
  */
 export function simular(p) {
@@ -91,7 +93,11 @@ export function simular(p) {
     .map((a, i) => ({ rotulo: a.rotulo || `Anual ${i + 1}`, valor: centavos(a.valor), data: a.data || '' }))
     .filter((a) => a.valor > 0);
   const totalAnuais = centavos(soma(anuais.map((a) => a.valor)));
-  const saldo = centavos(comp.entrada - totalSinais - totalAnuais);
+  // Sinal com: pago em parcelas fixas nos primeiros meses do prazo; sai do saldo a parcelar.
+  const scValor = centavos(p.sinalCom?.valor);
+  const scVezes = Math.floor(Number(p.sinalCom?.vezes) || 0);
+  const temSinalCom = scValor > 0;
+  const saldo = centavos(comp.entrada - totalSinais - totalAnuais - (temSinalCom ? scValor : 0));
   const n = Math.max(0, Math.floor(Number(p.quantidadeParcelas) || 0));
   const taxas = { pre: Number(p.taxas?.pre) || 0, pos: Number(p.taxas?.pos) || 0 };
 
@@ -118,6 +124,10 @@ export function simular(p) {
   if (pv && ref && indiceMes(pv) < indiceMes(ref)) problemas.push('A 1ª parcela não pode vencer antes do mês da simulação.');
   if (ref && datasSinais.some((d) => indiceMes(d) < indiceMes(ref))) problemas.push('Os sinais não podem vencer antes do mês da simulação.');
   if (totalAnuais > 0 && centavos(totalSinais + totalAnuais) > comp.entrada) problemas.push('Sinais e anuais somados passam do valor da entrada.');
+  if (temSinalCom) {
+    if (scVezes < 1) problemas.push('Sinal com: informe em quantas vezes.');
+    if (centavos(totalSinais + totalAnuais + scValor) > comp.entrada) problemas.push('Sinais, anuais e sinal com somados passam do valor da entrada.');
+  }
   anuais.forEach((a) => {
     const d = lerData(a.data);
     if (!d) return problemas.push(`${a.rotulo}: informe uma data válida.`);
@@ -129,14 +139,23 @@ export function simular(p) {
     }
   });
 
-  const base = { composicao: comp, sinais, totalSinais, anuais, totalAnuais, saldo, quantidadeParcelas: n, taxas, problemas };
+  // parcelas do sinal com: valor ÷ vezes em centavos; a última leva a diferença do arredondamento
+  const sinalCom = temSinalCom && scVezes >= 1 && pv ? (() => {
+    const cada = Math.floor((scValor / scVezes) * 100) / 100;
+    const parcelas = datasDasParcelas(p.primeiroVencimento, scVezes)
+      .map((data, k) => ({ numero: k + 1, data, valor: k === scVezes - 1 ? centavos(scValor - cada * (scVezes - 1)) : cada }));
+    return { valor: scValor, vezes: scVezes, parcelas, maiorParcela: Math.max(...parcelas.map((x) => x.valor)) };
+  })() : null;
+
+  const base = { composicao: comp, sinais, totalSinais, anuais, totalAnuais, sinalCom, saldo, quantidadeParcelas: n, taxas, problemas };
   if (problemas.length || saldo <= 0) {
-    if (!problemas.length && saldo <= 0) problemas.push(`Não há saldo para parcelar (os sinais${totalAnuais ? ' e anuais' : ''} quitam a entrada).`);
+    if (!problemas.length && saldo <= 0) problemas.push(`Não há saldo para parcelar (os sinais${totalAnuais ? ' e anuais' : ''}${sinalCom ? ' e o sinal com' : ''} quitam a entrada).`);
     return { ...base, ok: false };
   }
 
   // ---- cronograma e memória de cálculo ----
-  const datas = datasDasParcelas(p.primeiroVencimento, n);
+  // com sinal com, a 1ª mensal vence no mês seguinte à última parcela dele
+  const datas = datasDasParcelas(sinalCom ? somarMeses(p.primeiroVencimento, sinalCom.vezes) : p.primeiroVencimento, n);
   const meses = datas.map((d) => competencia(d, p.dataSimulacao));
   const D = fatoresAcumulados(meses[n - 1], mesesAteEntrega, taxas);
   const descontos = meses.map((m) => 1 / D[m]); // valor presente de R$ 1 pago no mês m
@@ -209,8 +228,9 @@ export function simular(p) {
       // Total da operação: tudo o que é pago (financiamento, subsídio, FGTS, recursos próprios, sinais e
       // parcelas). Descontos (abatimentos marcados com desconto: true) não são pagamento.
       totalAnuais,
-      totalGeralLinear: centavos(totalSinais + totalAnuais + totalParcelas + soma(comp.itens.filter((x) => !x.desconto).map((x) => x.valor))),
-      pagoPeloClienteLinear: centavos(totalSinais + totalAnuais + totalParcelas),
+      totalSinalCom: sinalCom ? sinalCom.valor : 0,
+      totalGeralLinear: centavos(totalSinais + totalAnuais + (sinalCom ? sinalCom.valor : 0) + totalParcelas + soma(comp.itens.filter((x) => !x.desconto).map((x) => x.valor))),
+      pagoPeloClienteLinear: centavos(totalSinais + totalAnuais + (sinalCom ? sinalCom.valor : 0) + totalParcelas),
     },
     cronograma,
   };

@@ -126,6 +126,13 @@ export default function PainelResumo({
                       <strong>{brl(x.valor)}</strong>
                     </li>
                   ))}
+                  {r.sinalCom && (
+                    <li className="pres__etapa">
+                      <span className="pres__marco" />
+                      <div><b>Sinal com · {r.sinalCom.vezes}x de {brl(r.sinalCom.parcelas[0].valor)}</b><small>{dataBR(r.sinalCom.parcelas[0].data)} a {dataBR(r.sinalCom.parcelas.at(-1).data)}</small></div>
+                      <strong>{brl(r.sinalCom.valor)}</strong>
+                    </li>
+                  )}
                   <li className="pres__etapa pres__etapa--saldo">
                     <span className="pres__marco" />
                     <div><b>Saldo da entrada</b><small>A parcelar em {r.quantidadeParcelas}x</small></div>
@@ -159,6 +166,7 @@ export default function PainelResumo({
                 <div><Icon name="coin" size={26} /><span>Total da entrada<strong className="pres__pilula">{brl(r.composicao.entrada)}</strong></span></div>
                 <div><Icon name="doc" size={26} /><span>Total pago nos sinais<strong>{brl(totalSinais)}</strong></span></div>
                 {totalAnuais > 0 && <div><Icon name="calendar" size={26} /><span>Total nas anuais<strong>{brl(totalAnuais)}</strong></span></div>}
+                {r.sinalCom && <div><Icon name="coin" size={26} /><span>Sinal com<strong>{brl(r.sinalCom.valor)}</strong></span></div>}
               </div>
             </>
           )}

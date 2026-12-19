@@ -30,7 +30,7 @@ export default function PropostaPDF({
   const d = useMemo(() => dadosDaProposta({ r, lido }), [r, lido]);
   const emitida = useMemo(() => new Date(), [aberta]); // eslint-disable-line react-hooks/exhaustive-deps
   const a = analise;
-  const etapas = d.sinais.length + d.anuais.length;
+  const etapas = d.sinais.length + d.anuais.length + (d.sinalCom ? 1 : 0);
 
   useEffect(() => {
     try { localStorage.setItem(CHAVE_CORRETOR, corretor); } catch { /* navegador sem armazenamento */ }
@@ -156,10 +156,14 @@ export default function PropostaPDF({
                   <tbody>
                     {d.sinais.map((x) => <tr key={`s${x.rotulo}${x.data}`}><td>{x.rotulo}</td><td>{dataBR(x.data)}</td><td>{brl(x.valor)}</td></tr>)}
                     {d.anuais.map((x) => <tr key={`a${x.data}`}><td>{x.rotulo}</td><td>{dataBR(x.data)}</td><td>{brl(x.valor)}</td></tr>)}
+                    {d.sinalCom && (
+                      <tr><td>Sinal com · {d.sinalCom.vezes}x de {brl(d.sinalCom.parcelas[0].valor)}</td><td>{dataBR(d.sinalCom.parcelas[0].data)} a {dataBR(d.sinalCom.parcelas.at(-1).data)}</td><td>{brl(d.sinalCom.valor)}</td></tr>
+                    )}
                   </tbody>
                   <tfoot>
                     <tr><td colSpan={2}>Total dos sinais</td><td>{brl(d.totalSinais)}</td></tr>
                     {d.totalAnuais > 0 && <tr><td colSpan={2}>Total das anuais</td><td>{brl(d.totalAnuais)}</td></tr>}
+                    {d.sinalCom && <tr><td colSpan={2}>Sinal com (parcelas fixas)</td><td>{brl(d.totalSinalCom)}</td></tr>}
                     <tr className="ppdf__saldo"><td colSpan={2}>Saldo a parcelar</td><td>{brl(d.saldo)}</td></tr>
                   </tfoot>
                 </table>
@@ -189,6 +193,7 @@ export default function PropostaPDF({
               <i>=</i>
               <div><small>Total pago nos sinais</small><strong>{brl(d.totalSinais)}</strong></div>
               {d.totalAnuais > 0 && <><i>+</i><div><small>Total das anuais</small><strong>{brl(d.totalAnuais)}</strong></div></>}
+              {d.sinalCom && <><i>+</i><div><small>Sinal com ({d.sinalCom.vezes}x)</small><strong>{brl(d.totalSinalCom)}</strong></div></>}
               <i>+</i>
               <div><small>Saldo parcelado ({d.parcelas}x)</small><strong>{brl(d.saldo)}</strong></div>
             </section>

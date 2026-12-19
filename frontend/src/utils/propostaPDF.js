@@ -31,6 +31,8 @@ export function dadosDaProposta({ r, lido }) {
   const anuais = (r.anuais || []).filter((x) => x.valor).map((x) => ({ rotulo: x.rotulo || 'Anual', data: x.data, valor: x.valor }));
   const totalSinais = somar(sinais);
   const totalAnuais = somar(anuais);
+  const sinalCom = r.sinalCom || null;
+  const totalSinalCom = sinalCom ? sinalCom.valor : 0;
   return {
     valorTabela: lido.valorOriginal,
     descontos: lido.descontos.total,
@@ -44,6 +46,8 @@ export function dadosDaProposta({ r, lido }) {
     anuais,
     totalSinais,
     totalAnuais,
+    sinalCom,
+    totalSinalCom,
     saldo: r.saldo,
     parcelas: r.quantidadeParcelas,
     parcela: r.linear.parcela,
@@ -54,7 +58,7 @@ export function dadosDaProposta({ r, lido }) {
     conferencia: {
       valorFinal: centavos(lido.valorOriginal - lido.descontos.total) === centavos(valorFinal),
       entrada: centavos(valorFinal - lido.recursos.total) === centavos(entrada),
-      plano: centavos(totalSinais + totalAnuais + r.saldo) === centavos(entrada),
+      plano: centavos(totalSinais + totalAnuais + totalSinalCom + r.saldo) === centavos(entrada),
     },
   };
 }

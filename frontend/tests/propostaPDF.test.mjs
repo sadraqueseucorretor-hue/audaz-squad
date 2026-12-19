@@ -7,14 +7,14 @@ import { dadosDaProposta, numeroDaProposta } from '../src/utils/propostaPDF.js';
 
 const config = configDoSimulador({});
 
-function cenario({ valor = 237600, desconto = 26900, recursos, sinais, anuais = [], parcelas = 84, primeiro = '2027-01-15', meses = 8 }) {
+function cenario({ valor = 237600, desconto = 26900, recursos, sinais, anuais = [], parcelas = 84, primeiro = '2027-01-15', meses = 8, sinalCom }) {
   const descontos = comporDescontos(config, { tabela: { ativo: true, modo: 'valor', valor: desconto } }, valor);
   const rec = comporRecursos(config, recursos);
   const lido = { valorOriginal: valor, descontos, recursos: rec };
   const r = simular({
     valorImovel: valor, abatimentos: abatimentosDoMotor(descontos, rec), sinais, anuais, quantidadeParcelas: parcelas,
     dataSimulacao: '2026-12-18', primeiroVencimento: primeiro, mesesAteEntrega: meses,
-    taxas: { pre: 0.005, pos: 0.015 }, faixasEscalonado: 4,
+    taxas: { pre: 0.005, pos: 0.015 }, faixasEscalonado: 4, ...(sinalCom ? { sinalCom } : {}),
   });
   assert.ok(r.ok, r.problemas.join('; '));
   return { r, d: dadosDaProposta({ r, lido }) };
@@ -67,4 +67,15 @@ test('prazos diferentes: a quantidade e a última parcela seguem o motor', () =>
 test('número da proposta: do plano compartilhado ou da data e hora', () => {
   assert.equal(numeroDaProposta({ token: 'YRWE2krs_v1Ad', versao: 4 }), 'AZ-YRWE2K-V4');
   assert.equal(numeroDaProposta({ agora: new Date(2026, 11, 19, 9, 5) }), 'AZ-261219-0905');
+});
+
+test('com sinal com: entra no plano e a entrada continua fechando', () => {
+  const { d } = cenario({
+    recursos: { financiamento: { valor: 160000 } }, sinais: [{ valor: 1000, data: '2026-12-18' }], parcelas: 79, sinalCom: { valor: 5000, vezes: 5 },
+  });
+  fecha(d);
+  assert.equal(d.totalSinalCom, 5000);
+  assert.equal(d.sinalCom.parcelas.length, 5);
+  assert.equal(d.parcelas, 79);
+  assert.equal(d.primeiraParcela, '2027-06-15');
 });

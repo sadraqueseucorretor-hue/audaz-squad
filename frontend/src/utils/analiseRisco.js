@@ -8,7 +8,8 @@
 //     pró-soluto: entram de volta no numerador para não mudarem o indicador. A base padrão é
 //     valor final − descontos − sinais, que reproduz o simulador de referência
 //     (20.809,84 ÷ (237.600 − 27.000 − 1.000) = 9,928…% → 9,93%). Configurável no admin.
-//   • Comprometimento com a construtora = parcela mensal da construtora ÷ renda.
+//   • Comprometimento com a construtora = parcela mensal da construtora ÷ renda. Com sinal com, vale o pior
+//     mês: a maior entre a parcela mensal e a parcela do sinal com (que vence nos primeiros meses do prazo).
 //   • Comprometimento total = (parcela da construtora + parcela do financiamento + outras parcelas) ÷ renda.
 // Fluxo escalonado: os dois comprometimentos são calculados para cada faixa, separadamente.
 
@@ -116,8 +117,13 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
   const totalAnuais = (financeiro?.anuais || []).reduce((s, x) => s + (Number(x.valor) || 0), 0);
   const saldoParcelado = temProposta ? financeiro.saldo : null;
   const proSoluto = temProposta ? financeiro.saldo + totalAnuais : null;
-  const parcelaConstrutora = temProposta ? financeiro.linear.parcela : null;
-  const prazo = temProposta ? financeiro.quantidadeParcelas : null;
+  // sinal com: sai do saldo (já reduz o pró-soluto) e as parcelas dele contam na renda nos meses em que vencem
+  const sinalCom = temProposta ? financeiro.sinalCom || null : null;
+  const parcelaMensal = temProposta ? financeiro.linear.parcela : null;
+  const parcelaConstrutora = temProposta ? Math.max(parcelaMensal, sinalCom?.maiorParcela || 0) : null;
+  const rotuloConstrutora = sinalCom ? 'Maior parcela com a construtora (mensal ou sinal com)' : 'Parcela linear da construtora';
+  const entradasSinalCom = sinalCom ? [['Parcela linear da construtora', parcelaMensal], ['Parcela do sinal com', sinalCom.maiorParcela]] : [];
+  const prazo = temProposta ? financeiro.quantidadeParcelas + (sinalCom?.vezes || 0) : null;
   // pelo tipo do recurso (renomear no admin não muda a regra); sem tipo, pelo nome (simulações antigas)
   const ehFinanciamento = (x) => (x.tipo ? x.tipo === 'financiamento' : /financiamento/i.test(x.rotulo));
   const temFinanciamento = itens.some((x) => ehFinanciamento(x) && x.valor > 0);
@@ -158,7 +164,7 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
       chave: 'total',
       rotulo: 'Comprometimento total',
       formula: '(parcela da construtora + financiamento + outras parcelas) ÷ renda',
-      entradas: entradasTotal(parcelaConstrutora, 'Parcela linear da construtora'),
+      entradas: [...entradasSinalCom, ...entradasTotal(parcelaConstrutora, rotuloConstrutora)],
       numerador: parcelaConstrutora != null && !faltaParcelaBanco ? parcelaConstrutora + banco + outras : null,
       denominador: renda,
       limite: politica ? pct.comprometimentoTotal : null,
@@ -167,8 +173,8 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
     construtora: indicador({
       chave: 'construtora',
       rotulo: 'Comprometimento com a construtora',
-      formula: 'parcela mensal da construtora ÷ renda',
-      entradas: [['Parcela linear da construtora', parcelaConstrutora], ...entradasRenda],
+      formula: sinalCom ? 'maior parcela mensal com a construtora ÷ renda' : 'parcela mensal da construtora ÷ renda',
+      entradas: [...entradasSinalCom, [rotuloConstrutora, parcelaConstrutora], ...entradasRenda],
       numerador: parcelaConstrutora,
       denominador: renda,
       limite: politica ? pct.comprometimentoConstrutora : null,
@@ -199,6 +205,19 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
     };
   }) : [];
   const faixaMaior = faixas.reduce((m, f) => (!m || f.valor > m.valor ? f : m), null);
+  // escalonado: os meses do sinal com vêm antes da 1ª faixa e também são avaliados na renda
+  const sinalComFaixa = sinalCom ? {
+    construtora: indicador({
+      chave: 'construtora', rotulo: 'Construtora', formula: 'parcela do sinal com ÷ renda', entradas: [['Parcela do sinal com', sinalCom.maiorParcela], ...entradasRenda],
+      numerador: sinalCom.maiorParcela, denominador: renda, limite: politica ? pct.comprometimentoConstrutora : null, margemRotulo: 'por mês',
+    }),
+    total: indicador({
+      chave: 'total', rotulo: 'Total', formula: '(parcela do sinal com + financiamento + outras parcelas) ÷ renda',
+      entradas: entradasTotal(sinalCom.maiorParcela, 'Parcela do sinal com'),
+      numerador: faltaParcelaBanco ? null : sinalCom.maiorParcela + banco + outras, denominador: renda,
+      limite: politica ? pct.comprometimentoTotal : null, margemRotulo: 'por mês',
+    }),
+  } : null;
 
   // ---- alertas da política ----
   const comuns = []; // valem para os dois fluxos
@@ -228,6 +247,13 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
           }
         }
       }
+      if (sinalComFaixa) {
+        for (const [i, nome] of [[sinalComFaixa.total, 'comprometimento total'], [sinalComFaixa.construtora, 'comprometimento com a construtora']]) {
+          if (i.situacao === 'fora') {
+            alertas.push({ nivel: 'alto', tipo: 'escalonado', texto: `Fluxo escalonado, sinal com (${sinalCom.vezes}x de ${fmtBRL(sinalCom.maiorParcela)}): ${nome} de ${fmtPct(i.valor)}, acima do limite de ${fmtPct(i.limite)}.` });
+          }
+        }
+      }
     }
   }
 
@@ -236,7 +262,7 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
   const sitComuns = comuns.some((a) => a.nivel === 'alto') ? 'fora' : 'dentro';
   const planos = completo ? {
     linear: naoElegivel ? 'fora' : pior([sitComuns, ind.total.situacao, ind.construtora.situacao]),
-    escalonado: naoElegivel ? 'fora' : pior([sitComuns, ...faixas.map((f) => f.situacao)]),
+    escalonado: naoElegivel ? 'fora' : pior([sitComuns, ...faixas.map((f) => f.situacao), ...(sinalComFaixa ? [sinalComFaixa.construtora.situacao, sinalComFaixa.total.situacao] : [])]),
   } : { linear: 'sem_dados', escalonado: 'sem_dados' };
   // Geral: o melhor dos dois fluxos (o corretor escolhe um deles). Nunca "aprovado".
   const resumo = !completo ? 'incompleta'

@@ -65,6 +65,7 @@ function simulacaoNova(config) {
     // 5. ato e sinais (4 fixos) e anuais de dezembro
     sinais: Array.from({ length: Math.max(1, config.sinais.rotulos.length) }, (_, i) => ({ valor: '', data: i === 0 ? hoje : somarMeses(hoje, i) })),
     anuais: [],
+    sinalCom: { valor: '', vezes: '' }, // valor por fora em parcelas fixas nos primeiros meses do prazo
     // 6. parcelamento
     prazo: config.prazoPadrao, prazoPersonalizado: '', primeiroVencimento: somarMeses(dia15, 1), mesesAteEntrega: '',
     // correção definida no Admin › Simulador (o corretor não vê); fica gravada em cada simulação
@@ -88,19 +89,26 @@ function lerProposta(s, config) {
   const disponiveis = config.anuais.habilitado
     ? dezembrosDisponiveis(s.dataSimulacao, { entregaISO, mesesAteEntrega: s.mesesAteEntrega }, config.anuais.dia) : [];
   const anuais = validarAnuais(config, (s.anuais || []).map((a) => ({ data: a.data, valor: lerNumero(a.valor) })), { renda, disponiveis });
+  // sinal com: as vezes dele saem do prazo (84 = 5 do sinal com + 79 mensais)
+  const prazoTotal = s.prazo === 'outro' ? lerNumero(s.prazoPersonalizado) : Number(s.prazo);
+  const sinalCom = { valor: lerNumero(s.sinalCom?.valor) || 0, vezes: Math.floor(lerNumero(s.sinalCom?.vezes) || 0) };
+  const comSinalCom = sinalCom.valor > 0;
+  const problemasSinalCom = comSinalCom && sinalCom.vezes >= 1 && prazoTotal && sinalCom.vezes >= prazoTotal
+    ? [`Sinal com: ${sinalCom.vezes}x não cabe no prazo de ${prazoTotal}x.`] : [];
   const motor = {
     valorImovel: valorOriginal,
     abatimentos: abatimentosDoMotor(descontos, recursos),
     sinais: sinaisDoMotor(config, (s.sinais || []).map((x) => ({ valor: lerNumero(x.valor), data: x.data }))),
     anuais: anuais.linhas.map((l) => ({ rotulo: l.rotulo, valor: l.valor, data: l.data })),
-    quantidadeParcelas: s.prazo === 'outro' ? lerNumero(s.prazoPersonalizado) : Number(s.prazo),
+    quantidadeParcelas: comSinalCom ? prazoTotal - sinalCom.vezes : prazoTotal,
+    ...(comSinalCom ? { sinalCom } : {}),
     primeiroVencimento: s.primeiroVencimento,
     dataSimulacao: s.dataSimulacao,
     mesesAteEntrega: s.mesesAteEntrega,
     taxas: { pre: lerNumero(s.taxaPre) / 100, pos: lerNumero(s.taxaPos) / 100 },
     faixasEscalonado: Number(s.faixas) || 1,
   };
-  return { valorOriginal, descontos, recursos, renda, parcelaFinanciamento: lerOuNulo(s.parcelaFinanciamento), disponiveis, anuais, motor };
+  return { valorOriginal, descontos, recursos, renda, parcelaFinanciamento: lerOuNulo(s.parcelaFinanciamento), disponiveis, anuais, prazoTotal, problemasSinalCom, motor };
 }
 
 function lerSalvas() {
@@ -257,7 +265,7 @@ export default function SimuladorAudaz() {
   const lido = useMemo(() => lerProposta(s, config), [s, config]);
   const r = useMemo(() => simular(lido.motor), [lido]);
   // Regras da proposta que impedem o cálculo (limites dos descontos e dos anuais).
-  const bloqueios = [...lido.descontos.problemas, ...lido.anuais.problemas];
+  const bloqueios = [...lido.descontos.problemas, ...lido.anuais.problemas, ...lido.problemasSinalCom];
   const ok = r.ok && bloqueios.length === 0;
   const faltam = pendencias(config, s, lido);
   // Escalonado oculto por padrão (o foco é o linear); se o admin esconder o linear, ele sempre aparece.
@@ -572,9 +580,34 @@ export default function SimuladorAudaz() {
           </div>
         )}
 
+        <div className="sim-anuais sim-sinalcom">
+          <h3><Icon name="coin" size={16} /> Sinal com</h3>
+          <p className="sim__ajuda">
+            Valor pago por fora em parcelas fixas (sem correção), a partir da data da 1ª parcela. Sai do saldo a parcelar
+            e as vezes saem do prazo: 84x com sinal com em 5x = 5 do sinal com + 79 mensais.
+          </p>
+          <div className="sim__linha sim-sinalcom__linha">
+            <Dinheiro rotulo="Valor do sinal com" valor={s.sinalCom?.valor ?? ''} onChange={(e) => setS((x) => ({ ...x, sinalCom: { ...(x.sinalCom || {}), valor: e.target.value } }))} />
+            <Campo rotulo="Em quantas vezes">
+              <input inputMode="numeric" value={s.sinalCom?.vezes ?? ''} placeholder="ex.: 5" onChange={(e) => setS((x) => ({ ...x, sinalCom: { ...(x.sinalCom || {}), vezes: e.target.value.replace(/\D/g, '') } }))} />
+            </Campo>
+            {(s.sinalCom?.valor || s.sinalCom?.vezes) ? (
+              <button type="button" className="sim__remover" aria-label="Limpar sinal com" onClick={() => setS((x) => ({ ...x, sinalCom: { valor: '', vezes: '' } }))}><Icon name="close" size={16} /></button>
+            ) : <span className="sim__remover sim__remover--vazio" />}
+            {r.sinalCom && (
+              <small className="sim-anuais__info">
+                {r.sinalCom.vezes}x de {brl(r.sinalCom.parcelas[0].valor)}{r.sinalCom.parcelas.at(-1).valor !== r.sinalCom.parcelas[0].valor ? ` (última ${brl(r.sinalCom.parcelas.at(-1).valor)})` : ''}
+                {' '}· {dataBR(r.sinalCom.parcelas[0].data)} a {dataBR(r.sinalCom.parcelas.at(-1).data)}
+                {r.ok ? ` · as ${r.quantidadeParcelas} mensais começam em ${dataBR(r.datas.primeiraParcela)}` : ''}
+              </small>
+            )}
+          </div>
+        </div>
+
         <div className="sim__total sim__total--triplo">
           <div><span>Total de sinais</span><strong>{brl(r.totalSinais)}</strong></div>
           <div><span>Total de anuais</span><strong>{brl(r.totalAnuais)}</strong></div>
+          {r.sinalCom && <div><span>Sinal com</span><strong>{brl(r.sinalCom.valor)}</strong></div>}
           <div><span>Saldo da entrada (a parcelar)</span><strong className={r.saldo < 0 ? 'neg' : ''}>{brl(r.saldo)}</strong></div>
         </div>
       </Bloco>
@@ -584,7 +617,7 @@ export default function SimuladorAudaz() {
       <Bloco key="parcelamento" id="secao-parcelamento" n={n} titulo={SECOES.parcelamento} ajuda="Quantidade de parcelas e data da 1ª. A parcela já sai com a correção de obra.">
         <Faixa itens={[['Saldo restante da entrada', brl(r.saldo), true, r.saldo < 0]]} />
         <div className="sim__campos">
-          <Campo rotulo="Quantidade de parcelas">
+          <Campo rotulo={r.sinalCom ? 'Prazo total (com o sinal com)' : 'Quantidade de parcelas'}>
             <select value={s.prazo} onChange={(e) => setS((x) => ({ ...x, prazo: e.target.value === 'outro' ? 'outro' : Number(e.target.value) }))}>
               {[...new Set([...config.prazos, ...(s.prazo !== 'outro' ? [Number(s.prazo)] : [])])].sort((a, b) => a - b).map((p) => <option key={p} value={p}>{p}x</option>)}
               {(config.permitirPrazoPersonalizado || s.prazo === 'outro') && <option value="outro">Personalizado…</option>}
@@ -593,7 +626,10 @@ export default function SimuladorAudaz() {
           {s.prazo === 'outro' && (
             <Campo rotulo="Parcelas (personalizado)"><input inputMode="numeric" value={s.prazoPersonalizado} onChange={muda('prazoPersonalizado')} /></Campo>
           )}
-          <Campo rotulo="Data da 1ª parcela"><input type="date" value={s.primeiroVencimento} onChange={muda('primeiroVencimento')} /></Campo>
+          <Campo rotulo={r.sinalCom ? '1ª parcela (sinal com)' : 'Data da 1ª parcela'}>
+            <input type="date" value={s.primeiroVencimento} onChange={muda('primeiroVencimento')} />
+            {r.sinalCom && r.ok && <small>{r.sinalCom.vezes} do sinal com + {r.quantidadeParcelas} mensais a partir de {dataBR(r.datas.primeiraParcela)}</small>}
+          </Campo>
           <Campo rotulo="Entrega do empreendimento">
             {mesesCalc != null ? (
               <input value={`${entregaTexto} · ${s.mesesAteEntrega} meses`} readOnly className="sim__somente-leitura" />

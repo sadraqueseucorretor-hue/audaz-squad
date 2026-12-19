@@ -47,6 +47,7 @@ export function resumoDoPlano({
   // como paga a entrada
   r.sinais.forEach((x) => L.push(`${x.rotulo}: ${brl(x.valor)} (${dataBR(x.data)})`));
   (r.anuais || []).forEach((x) => L.push(`Anual: ${brl(x.valor)} (${dataBR(x.data)})`));
+  if (r.sinalCom) L.push(`Sinal com: ${r.sinalCom.vezes}x de ${brl(r.sinalCom.parcelas[0].valor)} (${dataBR(r.sinalCom.parcelas[0].data)} a ${dataBR(r.sinalCom.parcelas.at(-1).data)})`);
   if (r.ok) {
     if (mostrarLinear) L.push(`*${r.quantidadeParcelas}x de ${brl(r.linear.parcela)}* a partir de ${dataBR(r.datas.primeiraParcela)}`);
     if (mostrarEscalonado) L.push(`Escalonado: ${r.escalonado.grupos.map((g) => `${g.de}–${g.ate} ${brl(g.valor)}`).join(' | ')}`);
