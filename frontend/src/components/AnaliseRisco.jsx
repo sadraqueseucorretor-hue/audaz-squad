@@ -206,7 +206,7 @@ function CartaoIndicador({ i }) {
       {aberto && (
         <dl className="risco__memoria">
           <div className="risco__formula"><dt>Fórmula</dt><dd>{i.formula}</dd></div>
-          {i.entradas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{brl(v)}</dd></div>)}
+          {i.entradas.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{/fator/i.test(k) && typeof v === 'number' ? v.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) : brl(v)}</dd></div>)}
           <div><dt>Numerador</dt><dd>{brl(i.numerador)}</dd></div>
           <div><dt>Denominador</dt><dd>{brl(i.denominador)}</dd></div>
           <div><dt>Resultado sem arredondar</dt><dd>{bruto(i.valor)}</dd></div>

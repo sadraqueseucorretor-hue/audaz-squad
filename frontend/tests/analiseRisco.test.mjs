@@ -5,7 +5,7 @@ import { simular } from '../src/utils/motorFinanceiro.js';
 import { analisarRisco, compararHomologacao, politicasDoSite, situacao } from '../src/utils/analiseRisco.js';
 
 // Proposta já calculada (forma do resultado de simular()), para fixar exatamente os valores da referência.
-const proposta = ({ valorImovel, saldo, parcela, prazo = 84, financiamento = 0, desconto = 0, sinais = [1000], grupos }) => ({
+const proposta = ({ valorImovel, saldo, parcela, prazo = 84, financiamento = 0, desconto = 0, sinais = [1000], grupos, fatorCarencia = 1 }) => ({
   ok: true,
   composicao: { valorImovel, itens: [
     ...(desconto ? [{ rotulo: 'Desconto comercial', valor: desconto, desconto: true }] : []),
@@ -15,7 +15,7 @@ const proposta = ({ valorImovel, saldo, parcela, prazo = 84, financiamento = 0, 
   totalSinais: sinais.reduce((a, b) => a + b, 0),
   saldo,
   quantidadeParcelas: prazo,
-  linear: { parcela },
+  linear: { parcela, fatorCarencia },
   escalonado: { grupos: (grupos || [parcela]).map((valor, k, l) => ({ de: k * Math.ceil(prazo / l.length) + 1, ate: Math.min(prazo, (k + 1) * Math.ceil(prazo / l.length)), valor })) },
   cronograma: [],
 });
@@ -27,15 +27,15 @@ const dois = (f) => (f * 100).toFixed(2);
 const HOMOLOGACAO = {
   valorImovel: 237600, desconto: 27000, sinais: [1000], saldo: 20809.84, parcela: 419.17, financiamento: 150000,
   grupos: [447.14, 456.02, 415.61, 284.08],
+  fatorCarencia: 1.005, // simulação dez/2026, 1ª parcela jan/2027 (antes da entrega): 1 mês a 0,5%
 };
 const CLIENTE = { ranking: 'ouro', renda: 2100, parcelaFinanciamento: 616.44, outrasParcelas: 0 };
 
-test('homologação: pró-soluto 9,93% = 20.809,84 ÷ (237.600 − 27.000 − 1.000)', () => {
+test('homologação: pró-soluto 9,93% = 20.809,84 × 1,005 ÷ (237.600 − 27.000)', () => {
   const r = analisarRisco(proposta(HOMOLOGACAO), CLIENTE);
   const ps = ind(r, 'proSoluto');
-  assert.equal(ps.numerador, 20809.84);
-  assert.equal(ps.denominador, 209600);
-  assert.equal(ps.valor, 20809.84 / 209600); // sem arredondar: 0,0992836…
+  assert.equal(ps.numerador, 20809.84 * 1.005);
+  assert.equal(ps.denominador, 210600);
   assert.equal(dois(ps.valor), '9.93');
   // as outras bases possíveis NÃO reproduzem a referência (documentado)
   assert.equal(dois(ind(analisarRisco(proposta(HOMOLOGACAO), CLIENTE, { ...politicasDoSite(), baseProSoluto: 'valor_descontos' }), 'proSoluto').valor), '9.88');
@@ -95,7 +95,9 @@ test('situação: só dentro (verde) ou fora (vermelho), sem faixa de atenção'
   assert.equal(cfg.baseProSoluto, 'menos_ato');
   assert.equal(cfg.politicas.ouro.comprometimentoTotal, 0.55);
   assert.equal(cfg.politicas.ouro.proSoluto, 0.2);
-  assert.equal(politicasDoSite({}).baseProSoluto, 'menos_sinais');
+  assert.equal(politicasDoSite({}).baseProSoluto, 'referencia');
+  // config salva com a base antiga passa a usar a fórmula do simulador de referência
+  assert.equal(politicasDoSite({ analiseRisco: { baseProSoluto: 'menos_sinais' } }).baseProSoluto, 'referencia');
 });
 
 test('alertas: fora do limite, prazo, pró-soluto e ranking incompatível', () => {
@@ -141,4 +143,23 @@ test('anuais (balões) não alteram o pró-soluto', async () => {
   const pCom = ind(analisarRisco(com, cliente), 'proSoluto');
   assert.equal(pCom.valor, pSem.valor); // …mas o pró-soluto é o mesmo
   assert.ok(ind(analisarRisco(com, cliente), 'construtora').valor < ind(analisarRisco(sem, cliente), 'construtora').valor); // a parcela mensal cai
+});
+
+// ---- Cenário do simulador de referência (MCMV e SBPE): os mesmos dados dão os mesmos números ----
+test('referência: linear 498,08, escalonado 539,91/537,32/498,19/325,65 e pró-soluto 8,11%', () => {
+  const r = simular({
+    valorImovel: 306800,
+    abatimentos: [{ rotulo: 'Desconto', valor: 33500, desconto: true }, { rotulo: 'Financiamento bancário', valor: 238400, tipo: 'financiamento' }],
+    sinais: [{ valor: 2000, data: '2026-12-19' }, { valor: 4000, data: '2027-01-19' }, { valor: 3500, data: '2027-02-19' }, { valor: 3100, data: '2027-03-19' }],
+    quantidadeParcelas: 74, dataSimulacao: '2026-12-19', primeiroVencimento: '2027-04-21', mesesAteEntrega: 0, // entrega em branco
+    taxas: { pre: 0.005, pos: 0.015 }, faixasEscalonado: 4, sinalCom: { valor: 4300, vezes: 10 },
+  });
+  assert.ok(r.ok, r.problemas.join('; '));
+  assert.equal(r.saldo, 18000);
+  assert.equal(r.linear.parcela, 498.08);
+  // faixas equilibradas: 19, 19, 18, 18
+  assert.deepEqual(r.escalonado.grupos.map((g) => [g.de, g.ate, g.valor]), [[1, 19, 539.91], [20, 38, 537.32], [39, 56, 498.19], [57, 74, 325.65]]);
+  const ps = ind(analisarRisco(r, { ranking: 'ouro', renda: 3000, parcelaFinanciamento: 700 }), 'proSoluto');
+  assert.equal(ps.denominador, 273300);
+  assert.equal(dois(ps.valor), '8.11');
 });

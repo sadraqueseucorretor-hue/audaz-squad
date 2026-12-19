@@ -165,11 +165,16 @@ export function simular(p) {
   const exata = saldo / somaDesc;
   const parcela = centavos(exata);
 
-  // Escalonado: faixas consecutivas de mesmo tamanho; o saldo (em valor presente) é dividido entre elas
+  // Escalonado: faixas consecutivas equilibradas (as primeiras ficam com uma parcela a mais quando não divide:
+  // 74 em 4 → 19, 19, 18, 18, como o simulador de referência); o saldo (em valor presente) é dividido entre elas
   // em pesos decrescentes F, F-1, …, 1 (4 faixas → 40%, 30%, 20%, 10%). Cada faixa tem parcela fixa.
   const faixas = Math.min(n, Math.max(1, Math.floor(Number(p.faixasEscalonado) || 1)));
-  const tamanho = Math.ceil(n / faixas);
-  const limites = Array.from({ length: faixas }, (_, f) => [f * tamanho, Math.min(n, (f + 1) * tamanho)]).filter(([a, b]) => a < b);
+  const limites = [];
+  for (let f = 0, ini = 0; f < faixas; f++) {
+    const tam = Math.floor(n / faixas) + (f < n % faixas ? 1 : 0);
+    limites.push([ini, ini + tam]);
+    ini += tam;
+  }
   const somaPesos = soma(limites.map((_, f) => limites.length - f));
   const gruposEscalonado = limites.map(([a, b], f) => {
     const parte = (saldo * (limites.length - f)) / somaPesos; // valor presente que a faixa paga
@@ -212,6 +217,8 @@ export function simular(p) {
     },
     linear: {
       parcela,
+      // correção acumulada do mês da simulação até o mês anterior à 1ª parcela (carência) — usada no pró-soluto
+      fatorCarencia: D[meses[0] - 1],
       parcelaExata: exata,
       semCorrecao: centavos(saldo / n),
       total: totalParcelas,

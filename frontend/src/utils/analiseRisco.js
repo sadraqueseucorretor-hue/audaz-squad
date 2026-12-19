@@ -4,10 +4,11 @@
 // Nenhum valor intermediário é arredondado: o arredondamento é só na apresentação (2 casas).
 //
 // Indicadores (fluxo linear):
-//   • Pró-soluto = (saldo parcelado com a construtora + anuais) ÷ base. As anuais (balões) também são
-//     pró-soluto: entram de volta no numerador para não mudarem o indicador. A base padrão é
-//     valor final − descontos − sinais, que reproduz o simulador de referência
-//     (20.809,84 ÷ (237.600 − 27.000 − 1.000) = 9,928…% → 9,93%). Configurável no admin.
+//   • Pró-soluto (padrão, como o simulador de referência) = saldo parcelado corrigido até o mês anterior
+//     à 1ª parcela (carência) ÷ (valor final − descontos). Confere com a referência nos dois cenários:
+//     20.809,84 × 1,005 ÷ 210.600 = 9,93% e 18.000 × 1,015^14 ÷ 273.300 = 8,11%.
+//     As anuais (balões) também são pró-soluto: entram de volta no numerador para não mudarem o indicador.
+//     Outras bases (sem a correção) podem ser escolhidas no admin.
 //   • Comprometimento com a construtora = parcela mensal da construtora ÷ renda. Com sinal com, vale o pior
 //     mês: a maior entre a parcela mensal e a parcela do sinal com (que vence nos primeiros meses do prazo).
 //   • Comprometimento total = (parcela da construtora + parcela do financiamento + outras parcelas) ÷ renda.
@@ -28,11 +29,13 @@ export const POLITICAS_PADRAO = {
 
 /** Base (denominador) do pró-soluto. */
 export const BASES_PRO_SOLUTO = {
-  menos_sinais: 'valor final − descontos − sinais',
+  referencia: 'valor final − descontos, com o saldo corrigido até a 1ª parcela (simulador de referência)',
   menos_ato: 'valor final − descontos − sinal no ato',
   valor_descontos: 'valor final − descontos',
 };
-export const BASE_PADRAO = 'menos_sinais';
+export const BASE_PADRAO = 'referencia';
+// 'menos_sinais' era o padrão anterior (uma aproximação da referência): passa a usar a fórmula da referência.
+const BASE_ANTIGA = { menos_sinais: 'referencia' };
 
 export const SITUACAO = {
   dentro: 'DENTRO DO LIMITE',
@@ -51,7 +54,8 @@ export function politicasDoSite(site) {
   const politicas = Object.fromEntries(
     RANKINGS.map((k) => [k, { ...POLITICAS_PADRAO[k], ...(salvas[k] || {}), rotulo: POLITICAS_PADRAO[k].rotulo }]),
   );
-  const base = site?.analiseRisco?.baseProSoluto;
+  const salva = site?.analiseRisco?.baseProSoluto;
+  const base = BASE_ANTIGA[salva] || salva;
   return {
     politicas,
     baseProSoluto: BASES_PRO_SOLUTO[base] ? base : BASE_PADRAO,
@@ -111,12 +115,13 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
   const valorImovel = financeiro?.composicao?.valorImovel || null;
   const descontos = itens.filter((x) => x.desconto).reduce((s, x) => s + x.valor, 0);
   const sinalAto = financeiro?.sinais?.[0]?.valor || 0;
-  const totalSinais = financeiro?.totalSinais || 0;
-  const abateSinais = baseProSoluto === 'menos_sinais' ? totalSinais : baseProSoluto === 'menos_ato' ? sinalAto : 0;
+  const abateSinais = baseProSoluto === 'menos_ato' ? sinalAto : 0;
+  // referência: o saldo entra corrigido pela carência (do mês da simulação até o mês anterior à 1ª parcela)
+  const fatorCarencia = baseProSoluto === 'referencia' ? (financeiro?.linear?.fatorCarencia || 1) : 1;
   // anuais (balões) abatem o saldo parcelado, mas continuam sendo pró-soluto: não alteram o indicador
   const totalAnuais = (financeiro?.anuais || []).reduce((s, x) => s + (Number(x.valor) || 0), 0);
   const saldoParcelado = temProposta ? financeiro.saldo : null;
-  const proSoluto = temProposta ? financeiro.saldo + totalAnuais : null;
+  const proSoluto = temProposta ? (financeiro.saldo + totalAnuais) * fatorCarencia : null;
   // sinal com: sai do saldo (já reduz o pró-soluto) e as parcelas dele contam na renda nos meses em que vencem
   const sinalCom = temProposta ? financeiro.sinalCom || null : null;
   const parcelaMensal = temProposta ? financeiro.linear.parcela : null;
@@ -147,13 +152,14 @@ export function analisarRisco(financeiro, cliente, config = politicasDoSite()) {
     proSoluto: indicador({
       chave: 'proSoluto',
       rotulo: 'Pró-soluto',
-      formula: `${totalAnuais ? '(saldo parcelado + anuais)' : 'saldo parcelado com a construtora'} ÷ (${BASES_PRO_SOLUTO[baseProSoluto]})`,
+      formula: `${totalAnuais ? '(saldo parcelado + anuais)' : 'saldo parcelado com a construtora'}${fatorCarencia !== 1 ? ' × correção da carência' : ''} ÷ (${baseProSoluto === 'referencia' ? 'valor final − descontos' : BASES_PRO_SOLUTO[baseProSoluto]})`,
       entradas: [
         ['Saldo parcelado com a construtora', saldoParcelado],
         ...(totalAnuais ? [['Anuais (balões)', totalAnuais]] : []),
+        ...(baseProSoluto === 'referencia' ? [['Correção da carência (fator)', fatorCarencia]] : []),
         ['Valor final do imóvel', valorImovel],
         ['Descontos', descontos],
-        ...(baseProSoluto === 'menos_sinais' ? [['Sinais', totalSinais]] : baseProSoluto === 'menos_ato' ? [['Sinal no ato', sinalAto]] : []),
+        ...(baseProSoluto === 'menos_ato' ? [['Sinal no ato', sinalAto]] : []),
       ],
       numerador: proSoluto,
       denominador: valorImovel ? valorImovel - descontos - abateSinais : null,
