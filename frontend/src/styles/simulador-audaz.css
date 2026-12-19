@@ -176,8 +176,6 @@
   .sim__barra small { font-size: 12px; opacity: 0.75; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* PDF: só a versão para impressão */
-.sim-pdf { display: none; }
 /* ---------- Reestruturação: navegação, seções e regras da proposta ---------- */
 .sim__passos { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
 .sim__passos::-webkit-scrollbar { display: none; }
@@ -313,33 +311,6 @@
 .risco__ref input { width: 76px; min-height: 32px; padding: 4px 8px; border: 1px solid var(--borda); border-radius: var(--raio-sm); font: inherit; text-align: right; background: var(--superficie); }
 .risco__ok { color: #1d6b3d; font-weight: 700; }
 .risco__nao { color: #a3132b; font-weight: 700; }
-
-@media print {
-  @page { size: A4 portrait; margin: 12mm; }
-  html, body { background: #fff !important; }
-  .sim { min-height: 0; background: #fff; }
-  .sim__topo, .sim__corpo, .sim__barra { display: none !important; }
-  .sim { padding-bottom: 0; }
-  .sim-pdf { display: block; color: #111; font-size: 12px; }
-  .sim-pdf header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 10px; border-bottom: 3px solid #f20530; }
-  .sim-pdf header small { text-transform: uppercase; letter-spacing: 0.08em; color: #666; font-size: 10px; }
-  .sim-pdf h1 { font-size: 22px; color: #022859; margin: 2px 0; }
-  .sim-pdf header p { color: #444; }
-  .sim-pdf header > b { font-size: 18px; color: #022859; letter-spacing: 0.04em; }
-  .sim-pdf header > b span { color: #f20530; }
-  .sim-pdf__cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
-  .sim-pdf__cards div { border: 1px solid #ddd; border-radius: 8px; padding: 10px; display: grid; gap: 2px; }
-  .sim-pdf__cards span { font-size: 10px; color: #666; text-transform: uppercase; }
-  .sim-pdf__cards b { font-size: 16px; color: #022859; }
-  .sim-pdf__cards .destaque { background: #022859 !important; border-color: #022859; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .sim-pdf__cards .destaque span, .sim-pdf__cards .destaque b { color: #fff; }
-  .sim-pdf h2 { font-size: 13px; color: #022859; margin: 14px 0 6px; }
-  .sim-pdf table { width: 100%; border-collapse: collapse; }
-  .sim-pdf td { padding: 6px 8px; border-bottom: 1px solid #e5e5e5; }
-  .sim-pdf td:last-child { text-align: right; white-space: nowrap; }
-  .sim-pdf tr.forte td { font-weight: 700; color: #022859; }
-  .sim-pdf__nota { margin-top: 14px; font-size: 10px; color: #666; line-height: 1.5; }
-}
 
 /* ---------- plano compartilhado por link ---------- */
 .sim__trava { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -627,18 +598,3 @@
   .pres__totais > div + div { padding-left: 0; border-left: 0; }
 }
 
-/* PDF: o mesmo painel, sem botões, cores preservadas */
-@media print {
-  .sim-pdf .pres { box-shadow: none; border-color: #d9dde5; break-inside: auto; }
-  .sim-pdf .pres, .sim-pdf .pres * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .sim-pdf .pres__corpo { gap: 8px; padding: 10px; }
-  .sim-pdf .pres__passo, .sim-pdf .pres__parc, .sim-pdf .pres__risco, .sim-pdf .rres__sinal { break-inside: avoid; }
-  .sim-pdf .pres__totais { break-inside: avoid; }
-  .sim-pdf .pres__risco { grid-template-columns: auto repeat(3, minmax(0, 1fr)); }
-  .sim-pdf .pres__imovel { grid-template-columns: 120px minmax(0, 1fr); }
-  .sim-pdf .pres__foto { height: 76px; }
-  .sim-pdf .pres__passo { padding: 7px 10px; }
-  .sim-pdf .pres__topo h2 { margin: 0; color: #fff; font-size: 18px; }
-  .sim-pdf .pres__topo p { color: #fff; }
-  .sim-pdf header { margin-bottom: 10px; }
-}

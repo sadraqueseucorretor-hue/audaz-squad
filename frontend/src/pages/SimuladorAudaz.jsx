@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
@@ -8,9 +8,11 @@ import AnaliseRisco from '../components/AnaliseRisco.jsx';
 import PoliticasRanking from '../components/PoliticasRanking.jsx';
 import PainelResumo from '../components/PainelResumo.jsx';
 import CompartilharPlano from '../components/CompartilharPlano.jsx';
+import PropostaPDF from '../components/PropostaPDF.jsx';
 import { abrirPlano, compartilharPlano, listarEmpreendimentosBV } from '../services/api.js';
 import { linkDoPlano, resumoDoPlano } from '../utils/compartilhar.js';
 import { sinalNecessario } from '../utils/sinalNecessario.js';
+import { numeroDaProposta } from '../utils/propostaPDF.js';
 import {
   acharPorNome, catalogoDoBoraVender, empreendimentosVisiveis, entregaDoEmpreendimento, mesesAteEntrega, textoEntrega,
 } from '../utils/disponibilidade.js';
@@ -142,6 +144,8 @@ export default function SimuladorAudaz() {
   const [editando, setEditando] = useState(!token);
   const [compartilhando, setCompartilhando] = useState(null);
   const [ultimo, setUltimo] = useState(null); // última versão compartilhada: { token, versao, link, json }
+  const [previa, setPrevia] = useState(false); // pré-visualização da proposta em PDF
+  const fecharPrevia = useCallback(() => setPrevia(false), []);
 
   useEffect(() => {
     document.title = tituloDaAba(site, 'Simulador Audaz');
@@ -598,7 +602,7 @@ export default function SimuladorAudaz() {
       </Bloco>
     ),
   };
-  // Painel "Resumo da proposta": o mesmo na tela e no PDF.
+  // Painel "Resumo da proposta" (tela).
   const propsPainel = {
     s, r, lido, ok, problemas: [...r.problemas, ...bloqueios], config,
     rotuloRanking: configRisco.politicas[s.ranking]?.rotulo,
@@ -632,7 +636,7 @@ export default function SimuladorAudaz() {
             </button>
           )}
           <button type="button" className="visor__botao visor__botao--claro" onClick={nova}><Icon name="refresh" size={17} /> <span className="sim__rotulo">Nova</span></button>
-          <button type="button" className="visor__botao" onClick={() => window.print()} disabled={!ok || faltam.length > 0} title={faltam.length ? `Falta: ${faltam.join(', ')}` : undefined}><Icon name="download" size={17} /> <span className="sim__rotulo">Gerar PDF</span></button>
+          <button type="button" className="visor__botao" onClick={() => setPrevia(true)} disabled={!ok || faltam.length > 0} title={faltam.length ? `Falta: ${faltam.join(', ')}` : undefined}><Icon name="download" size={17} /> <span className="sim__rotulo">Gerar PDF</span></button>
         </div>
         <nav className="container sim__passos" aria-label="Seções do simulador">
           {ordem.map((k, i) => <a key={k} href={`#secao-${k}`} className={passoAtivo === k ? 'ativo' : undefined}><b>{i + 1}</b> {SECOES[k]}</a>)}
@@ -733,7 +737,15 @@ export default function SimuladorAudaz() {
         ) : <><span>Faltam dados</span><small>{[...r.problemas, ...bloqueios][0]}</small></>}
       </button>
 
-      {ok && <Impressao s={s} painel={propsPainel} />}
+      {ok && (
+        <PropostaPDF
+          s={s} r={r} lido={lido} analise={analise} rotuloRanking={propsPainel.rotuloRanking} foto={fotoDoEmpreendimento}
+          entregaTexto={entregaTexto} comEscalonado={comEscalonado} mostrarLinear={config.mostrarLinear}
+          sugestao={sugestaoSinal} rotuloAto={rotuloSinal(config, 0)} site={site}
+          numero={numeroDaProposta(plano?.token && !alterado ? { token: plano.token, versao: plano.versao } : {})}
+          aberta={previa} onFechar={fecharPrevia}
+        />
+      )}
 
       {compartilhando && (
         <CompartilharPlano atualizado={compartilhando.atualizado} gerar={gerarLink} textoCom={textoDoPlano} onFechar={fecharCompartilhar} />
@@ -898,20 +910,3 @@ function Comparacao({ registros, config }) {
 
 // Versão para o PDF (Gerar PDF → imprimir/salvar): o mesmo painel "Resumo da proposta" da tela,
 // sem os botões. Só aparece na impressão.
-function Impressao({ s, painel }) {
-  const hoje = new Date().toLocaleDateString('pt-BR');
-  return (
-    <div className="sim-pdf">
-      <header>
-        <div>
-          {/* Enquanto a regra não for homologada, o PDF não pode parecer definitivo. */}
-          <small>Proposta · Prévia (cálculo em validação) · {hoje}</small>
-          <h1>{s.cliente ? `Proposta de ${s.cliente}` : 'Proposta'}</h1>
-        </div>
-        <b>AUDAZ<span>SQUAD</span></b>
-      </header>
-      <PainelResumo {...painel} impressao />
-      <p className="sim-pdf__nota">Parcelas já corrigidas. Simulação estimada, sujeita a análise de crédito e às condições vigentes no fechamento. A análise de viabilidade não é aprovação de crédito.</p>
-    </div>
-  );
-}
