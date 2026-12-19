@@ -156,6 +156,7 @@ export default function SimuladorAudaz() {
   const [previa, setPrevia] = useState(false); // pré-visualização da proposta em PDF
   const fecharPrevia = useCallback(() => setPrevia(false), []);
   const [verTabela, setVerTabela] = useState(false); // painel lateral com a Tabela de valores
+  const [abrirSinalCom, setAbrirSinalCom] = useState(false); // sinal com fica oculto até ser pedido
   const fecharTabela = useCallback(() => setVerTabela(false), []);
 
   useEffect(() => {
@@ -265,6 +266,7 @@ export default function SimuladorAudaz() {
   const lido = useMemo(() => lerProposta(s, config), [s, config]);
   const r = useMemo(() => simular(lido.motor), [lido]);
   // Regras da proposta que impedem o cálculo (limites dos descontos e dos anuais).
+  const temSinalCom = abrirSinalCom || Boolean(s.sinalCom?.valor || s.sinalCom?.vezes);
   const bloqueios = [...lido.descontos.problemas, ...lido.anuais.problemas, ...lido.problemasSinalCom];
   const ok = r.ok && bloqueios.length === 0;
   const faltam = pendencias(config, s, lido);
@@ -329,6 +331,7 @@ export default function SimuladorAudaz() {
   function abrir(reg) {
     setS({ ...simulacaoNova(config), ...migrarSimulacao(reg.dados) });
     setIdAtual(reg.id);
+    setAbrirSinalCom(false);
     setAviso(`Aberta: ${reg.nome}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -365,6 +368,7 @@ export default function SimuladorAudaz() {
     if (token) return navigate('/simulador/audaz');
     setS(simulacaoNova(config));
     setIdAtual(null);
+    setAbrirSinalCom(false);
     setAviso('');
   }
   const alternarComparar = (id) =>
@@ -580,6 +584,7 @@ export default function SimuladorAudaz() {
           </div>
         )}
 
+        {temSinalCom ? (
         <div className="sim-anuais sim-sinalcom">
           <h3><Icon name="coin" size={16} /> Sinal com</h3>
           <p className="sim__ajuda">
@@ -591,9 +596,7 @@ export default function SimuladorAudaz() {
             <Campo rotulo="Em quantas vezes">
               <input inputMode="numeric" value={s.sinalCom?.vezes ?? ''} placeholder="ex.: 5" onChange={(e) => setS((x) => ({ ...x, sinalCom: { ...(x.sinalCom || {}), vezes: e.target.value.replace(/\D/g, '') } }))} />
             </Campo>
-            {(s.sinalCom?.valor || s.sinalCom?.vezes) ? (
-              <button type="button" className="sim__remover" aria-label="Limpar sinal com" onClick={() => setS((x) => ({ ...x, sinalCom: { valor: '', vezes: '' } }))}><Icon name="close" size={16} /></button>
-            ) : <span className="sim__remover sim__remover--vazio" />}
+            <button type="button" className="sim__remover" aria-label="Remover sinal com" onClick={() => { setAbrirSinalCom(false); setS((x) => ({ ...x, sinalCom: { valor: '', vezes: '' } })); }}><Icon name="close" size={16} /></button>
             {r.sinalCom && (
               <small className="sim-anuais__info">
                 {r.sinalCom.vezes}x de {brl(r.sinalCom.parcelas[0].valor)}{r.sinalCom.parcelas.at(-1).valor !== r.sinalCom.parcelas[0].valor ? ` (última ${brl(r.sinalCom.parcelas.at(-1).valor)})` : ''}
@@ -603,6 +606,9 @@ export default function SimuladorAudaz() {
             )}
           </div>
         </div>
+        ) : (
+          <button type="button" className="sim__adicionar" onClick={() => setAbrirSinalCom(true)}>+ Adicionar sinal com</button>
+        )}
 
         <div className="sim__total sim__total--triplo">
           <div><span>Total de sinais</span><strong>{brl(r.totalSinais)}</strong></div>
